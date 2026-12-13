@@ -42,7 +42,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.6"
+APP_VERSION = "3.6.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -252,7 +252,7 @@ ALL_COLUMNS = [
     ("gpu", "GPU", 84),
     ("disk", "磁盘", 62),
     ("bat", "电池", 82),
-    ("net", "网络", 112),
+    ("net", "网络", 132),
 ]
 COLUMN_KEYS = [c[0] for c in ALL_COLUMNS]
 COLUMNS = list(ALL_COLUMNS)          # 当前启用的列（运行时按配置换成子集）
@@ -8082,6 +8082,8 @@ class IslandApp:
         fs = self.fit                                  # 字号跟着整体缩放
         self.f_val = tkfont.Font(family=num, size=max(8, int(round(11 * fs))),
                                  weight="bold")        # 主数值
+        self.f_val_s = tkfont.Font(family=num, size=max(7, int(round(10 * fs))),
+                                   weight="bold")      # 网络列降级字号（数值太宽时用）
         self.f_label = tkfont.Font(family=ui, size=max(6, int(round(7 * fs))))
         self.f_menu = tkfont.Font(family=ui, size=max(7, int(round(9 * fs))))
 
@@ -8119,6 +8121,18 @@ class IslandApp:
         cv = tk.Canvas(top, bg=KEY_COLOR, highlightthickness=0, bd=0)
         cv.pack(fill="both", expand=True)
         self.gtop, self.gcanvas = top, cv
+        # 玻璃层永远只当「底」，绝不能激活：否则鼠标点到胶囊的透明像素上时，
+        # 系统会把玻璃层提到主窗上面，字被它压灰、齿轮也点不动。
+        try:
+            hwnd = self._hwnd_of(top)
+            GWL_EXSTYLE = -20
+            WS_EX_NOACTIVATE = 0x08000000
+            WS_EX_TOOLWINDOW = 0x00000080
+            st = user32.GetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE)
+            user32.SetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE,
+                                  st | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
+        except Exception:
+            pass
         # 玻璃层盖着胶囊中心，鼠标事件要接过来，不然悬停展开会失灵
         cv.bind("<Enter>", self._morph_enter)
         cv.bind("<Leave>", self._morph_leave)
@@ -8525,11 +8539,11 @@ class IslandApp:
             tx = x + self.S(23)
             lab = c.create_text(tx, self.S(13), text=label, anchor="w",
                                 font=self.f_label, fill=self._acc(key))
-            # 网络那列放「↓速率 ↑速率」，用同一套数字字体（列宽已加宽到 112 容纳）
+            # 网络那列放「↓速率 ↑速率」，列宽 132，放不下时自动降字号
             val = c.create_text(tx, self.S(28), text="--", anchor="w",
                                 font=self.f_val,
                                 fill=txt_col)
-            self._cols[key] = {"lab": lab, "val": val, "ring": ring}
+            self._cols[key] = {"lab": lab, "val": val, "ring": ring, "cw": cw}
             x += cw_px + self.S(COL_GAP)
 
         # 右侧齿轮：单击直接打开设置面板（位置固定，只响应单击）
@@ -8573,9 +8587,18 @@ class IslandApp:
         if self._morph_job is None and not self._collapsed:
             self._morph_job = self.root.after(16, self._morph_tick)
 
+    def _glass_reassert(self):
+        """把玻璃层重新压回主窗下面（鼠标事件、系统激活都可能把它顶上来）"""
+        if self.gtop is None or getattr(self, "_z_bottom", False):
+            return
+        if getattr(self, "_hidden_for_fullscreen", False):
+            return
+        self._glass_under()
+
     def _morph_enter(self, _e=None):
         if self._collapsed:
             return
+        self._glass_reassert()
         self._hover = True
         self._morph_kick()
 
@@ -8592,17 +8615,20 @@ class IslandApp:
             pass
         self._hover = False
         self._pressed = False
+        self._glass_reassert()
         self._morph_kick()
 
     def _morph_press(self, _e=None):
         if self._collapsed:
             return
+        self._glass_reassert()
         self._hover = True
         self._pressed = True
         self._morph_kick()
 
     def _morph_release(self, _e=None):
         self._pressed = False
+        self._glass_reassert()
         self._morph_kick()
 
     def _morph_tick(self):
@@ -8628,7 +8654,10 @@ class IslandApp:
             self._morph_job = self.root.after(16, self._morph_tick)
 
     def _apply_morph(self):
-        if getattr(self, "_panel_item", None) is None or self._collapsed:
+        if self._collapsed:
+            return
+        # 玻璃模式下底图在玻璃层，_panel_item 是 None；用 _gitem 判断
+        if getattr(self, "_panel_item", None) is None and getattr(self, "_gitem", None) is None:
             return
         k = max(0.0, min(1.12, self._morph_x))
         h = int(round(self.h0 + self.grow * k))
@@ -8957,15 +8986,18 @@ class IslandApp:
         if col:
             if net_on is False:
                 c.itemconfigure(col["lab"], text="网络 · 断", fill=COL_DOT_HOT)
-                c.itemconfigure(col["val"], text="断网", fill=COL_DOT_HOT)
+                c.itemconfigure(col["val"], text="断网", font=self.f_val,
+                                fill=COL_DOT_HOT)
                 self._set_ring("net", 0.0)
             else:
                 rx = d.get("net_rx", 0.0)
                 tx = d.get("net_tx", 0.0)
                 c.itemconfigure(col["lab"], text="网络", fill=self._acc("net"))
-                c.itemconfigure(col["val"],
-                                text=f"↓{fmt_speed(rx)} ↑{fmt_speed(tx)}",
-                                fill=self._txt_fill)
+                txt = f"↓{fmt_speed(rx)} ↑{fmt_speed(tx)}"
+                # 列宽放不下时自动降一号字，保证不压到齿轮/分隔线
+                avail = self.S(col.get("cw", 132) - 23 - 4)
+                fnt = self.f_val if self.f_val.measure(txt) <= avail else self.f_val_s
+                c.itemconfigure(col["val"], text=txt, font=fnt, fill=self._txt_fill)
                 # 环按 2 MB/s 满格算，日常百来 K 也能看见一小段弧
                 self._set_ring("net", min(1.0, (rx + tx) / (2.0 * 1024.0 * 1024.0)))
 
@@ -9269,6 +9301,7 @@ class IslandApp:
             # 开关关着也不悬在别人窗口上面：被盖住就退到最底层，桌面露出来再回到最上层
             if not self._hidden_for_fullscreen:
                 self._apply_z(True if self._fs_hide else (not covered))
+                self._glass_reassert()
         finally:
             self.root.after(1500, self._fullscreen_tick)
 

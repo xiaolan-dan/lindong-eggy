@@ -26,7 +26,7 @@ python dynamic_island.py
 
 （`启动灵动岛.bat` 会优先用 `pythonw.exe` 启动，所以不会弹出黑色命令行窗口。）
 
-**不想装 Python**：直接下 [Releases](https://github.com/xiaolan-dan/lindong-eggy/releases/latest) 里的 `LingDong-EGGY-v3.6.0.exe`，双击就能跑。单文件、免安装、约 14 MB，首次启动要解包，慢一两秒是正常的。
+**不想装 Python**：直接下 [Releases](https://github.com/xiaolan-dan/lindong-eggy/releases/latest) 里的 `LingDong-EGGY-v3.6.1.exe`，双击就能跑。单文件、免安装、约 14 MB，首次启动要解包，慢一两秒是正常的。
 
 打包自己改过的版本：
 
@@ -138,6 +138,8 @@ pip install pyinstaller
 | 木头 | 实木条：一路横向木纹、清漆顶光、底部厚度 | 不透明，内嵌 1280×92 实木横纹贴图（`WOOD_TEX_B64`）居中裁剪铺满，再压 16% 暗调 + 顶光 + 底暗带 |
 
 **玻璃为什么是真透明**：Tk 的窗口只能整体设 alpha，把 alpha 调低会让文字一起变虚。所以玻璃模式下把胶囊拆成两层——底图放进独立的 `Toplevel`（抠色 + `-alpha`），主窗口只留文字、圆环、头像齿轮（不透明），两层同坐标叠放，玻璃层永远插在主窗口正下方（`SetWindowPos(hwndInsertAfter=主窗)`）。这样桌面真的会从胶囊里透出来，字还是实的。代价是玻璃层会挡住鼠标，所以那四种悬停 / 按下 / 右键事件在玻璃层上又绑了一遍，转发给同一套处理函数。
+
+**玻璃层不会自己跑到上面**：两层都是 topmost，鼠标落在胶囊的透明像素上时会穿透给玻璃层，系统顺手把它提到 topmost 组的最上层——那一下底图就盖住文字（看起来像压了一层灰白滤镜），齿轮也点不动。所以玻璃层加了 `WS_EX_NOACTIVATE`（永不被激活），并且每次悬停进出、按下松开、以及每 1.5 秒的全屏巡检里都会 `_glass_reassert()` 把它重新压回主窗下面。
 
 材质在 `MATERIALS` 字典里定义（`plain` / `acrylic` / `liquid` / `frosted` / `wood`），加新材质就是加一项、把 key 塞进 `MATERIAL_ORDER`；面板的材质行按 `len(MATERIAL_ORDER)` 等分。木头的配色（`top` / `bot` / `border` / `text` / `divider` / `ring_track` / `halo`）写在它自己的条目里，其它材质借用当前主题的颜色。
 
