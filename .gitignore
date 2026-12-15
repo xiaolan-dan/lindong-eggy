@@ -20,3 +20,9 @@ dist/
 
 # 本地快照备份
 .backup/
+
+# 安装包制作中间产物
+安装包/avatar_src.png
+安装包/avatar_256.png
+安装包/app_icon_1024.png
+

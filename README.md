@@ -26,7 +26,18 @@ python dynamic_island.py
 
 （`启动灵动岛.bat` 会优先用 `pythonw.exe` 启动，所以不会弹出黑色命令行窗口。）
 
-**不想装 Python**：直接下 [Releases](https://github.com/xiaolan-dan/lindong-eggy/releases/latest) 里的 `LingDong-EGGY-v3.6.1.exe`，双击就能跑。单文件、免安装、约 14 MB，首次启动要解包，慢一两秒是正常的。
+**不想装 Python**：直接下 [Releases](https://github.com/xiaolan-dan/lindong-eggy/releases/latest) 里的两个文件之一——
+
+- **安装包**（推荐）：`LingDong-EGGY-v3.6.1-Setup.exe`，约 16 MB。双击安装，默认装到 `D:\Apps\LingDong-EGGY`（D 盘不可用时退回 `%LOCALAPPDATA%\Programs\LingDong-EGGY`），中文向导、可勾选桌面快捷方式、装完可直接启动，控制面板里能卸载
+- **绿色版**：`LingDong-EGGY-v3.6.1.exe`，约 14 MB。单文件、免安装，双击就能跑，首次启动要解包，慢一两秒是正常的
+
+安装包脚本在 `安装包\LingDong-EGGY.iss`，用 Inno Setup 6 编译：
+
+```bat
+"D:\Tools\InnoSetup6\ISCC.exe" "安装包\LingDong-EGGY.iss"
+```
+
+产物是 `dist\LingDong-EGGY-v3.6.1-Setup.exe`。卸载时可以选择是否连带删除 `%LOCALAPPDATA%\LINDONG-EGGY` 里的配置（主题、材质、显示项）。
 
 打包自己改过的版本：
 
