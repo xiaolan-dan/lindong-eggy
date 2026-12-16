@@ -42,7 +42,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.6.1"
+APP_VERSION = "3.6.2"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -8023,8 +8023,10 @@ class IslandApp:
                 self.theme = "dark"
                 _cfg_patch({"theme": "dark", "theme_pref": self._theme_keep or ""})
         apply_theme(self.theme)
-        # 全屏自动隐藏：默认开，设置面板/右键菜单里关掉会记住
-        self._fs_hide = bool(cfg.get("fs_hide", True))
+        # 全屏/遮挡自动隐藏：新配置默认关（配置里存过就以存的为准）。
+        # 以前默认开着，装好一启动、只要桌面上有个窗口压在岛顶（最大化浏览器、
+        # 聊天窗口……），3 秒后胶囊就被收走，窗口不动就再也不出来 —— 看着像「没了」
+        self._fs_hide = bool(cfg.get("fs_hide", False))
 
         try:
             self._photo_interval = max(2, min(600, int(cfg.get("photo_interval",
@@ -9280,8 +9282,11 @@ class IslandApp:
                 self._fs_trace("streak=%+d %s%s" % (self._fs_streak, detail,
                                                    "" if self._fs_hide else " [switch off]"))
             # 隐藏要连续两拍（约 3 秒）确认，免得切窗口那一下闪一下就藏；
-            # 松开一拍就回来（约 1.5 秒）
-            if self._fs_hide and self._fs_streak >= 2:
+            # 松开一拍就回来（约 1.5 秒）—— 之前拿递减计数（3→-1 要 4 拍 ≈ 6 秒）
+            # 当恢复门槛，窗口早没了胶囊还得愣半天，这里直接看这一拍还盖不盖着
+            # 注意要带 covered：计数从 3 往回退的第一拍 streak 还是 2，
+            # 不带 covered 的话这一拍会被上面的 if 吃掉，白白晚一拍才回来
+            if self._fs_hide and covered and self._fs_streak >= 2:
                 if not self._hidden_for_fullscreen:
                     self._hidden_for_fullscreen = True
                     # 面板还开着就一起收掉，不然只剩一个孤零零的小窗
@@ -9295,7 +9300,7 @@ class IslandApp:
                     self.root.withdraw()
                     if self.gtop is not None:
                         self.gtop.withdraw()
-            elif self._hidden_for_fullscreen and (self._fs_streak <= -1 or not self._fs_hide):
+            elif self._hidden_for_fullscreen and (not covered or not self._fs_hide):
                 self._fs_trace("show " + detail)
                 self._show_island()
             # 开关关着也不悬在别人窗口上面：被盖住就退到最底层，桌面露出来再回到最上层
@@ -9398,6 +9403,7 @@ class IslandApp:
         """全屏隐藏的取证日志：%LOCALAPPDATA%\\LINDONG-EGGY\\fs.log，超过 400KB 自动截半。
         只在「藏起来 / 放出来」这种状态翻转时写，平时不产生任何 IO。"""
         try:
+            os.makedirs(_cfg_dir(), exist_ok=True)   # 新装机没有配置目录，不建的话日志永远写不出来
             path = os.path.join(_cfg_dir(), "fs.log")
             if os.path.exists(path) and os.path.getsize(path) > 400 * 1024:
                 with open(path, "r", encoding="utf-8", errors="ignore") as f:

@@ -2,7 +2,7 @@
 ; 用 Inno Setup 6 编译：ISCC.exe LingDong-EGGY.iss
 
 #define AppName "灵动岛"
-#define AppVer "3.6.1"
+#define AppVer "3.6.2"
 #define AppExe "灵动岛.exe"
 #define Publisher "xiaolan-dan"
 #define RepoURL "https://github.com/xiaolan-dan/lindong-eggy"
@@ -16,7 +16,7 @@ AppPublisher={#Publisher}
 AppPublisherURL={#RepoURL}
 AppSupportURL={#RepoURL}/issues
 AppUpdatesURL={#RepoURL}/releases
-VersionInfoVersion=3.6.1.0
+VersionInfoVersion=3.6.2.0
 VersionInfoCompany={#Publisher}
 VersionInfoDescription={#AppName} 安装程序
 VersionInfoProductName={#AppName}
