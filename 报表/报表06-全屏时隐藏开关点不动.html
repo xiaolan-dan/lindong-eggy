@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 06 · 「全屏时隐藏」开关点了没反应 —— 面板淡入期间的点击穿透</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin:16px 0; }
+  .shot img { width:100%; border-radius:6px; display:block; }
+  .cap { color:var(--sub); font-size:12.5px; margin-top:8px; }
+  .two { display:flex; gap:14px; align-items:flex-start; }
+  .two > div { flex:1; }
+  .two img { width:100%; border-radius:6px; display:block; }
+  pre { background:#0f1620; color:#cfe3ff; border-radius:8px; padding:14px 16px; font-size:12.5px;
+        overflow:auto; line-height:1.6; font-family:"Cascadia Mono",Consolas,monospace; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; margin-right:6px; }
+  .tag.fix { background:#eaf6ee; color:#1f9254; border:1px solid #bfe3cb; }
+  .tag.bug { background:#fdeeee; color:#c0392b; border:1px solid #f3c6c6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 06 · 「全屏时隐藏」开关点了没反应 —— 面板淡入期间的点击穿透</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.4</b> · 2026-12-17</div>
+</header>
+
+<h2>一、现象</h2>
+<ul>
+  <li><span class="tag bug">bug</span>v3.6.3 交付后用户反馈「开关有问题」，再追问「<b>未修复</b>」，并附 22.4 秒 30fps 录屏：设置面板开了两次（约 t=7.5s 和 t=18.3s），光标停在「全屏时隐藏」开关上时指针变成 <b>手型（Tk <code>hand2</code>）</b>——说明鼠标移动事件到了面板、也确实落在开关的命中框里——但开关一直是灰的。</li>
+  <li>取证：<code>config.json</code> 仍为 <code>{"fs_hide": false}</code>，mtime 停在 13:08:37；<code>fs.log</code> 在 13:30–13:31 这段只有 <code>streak=… [switch off]</code>，<b>没有 <code>switch -&gt; on</code></b> —— 点击没有走到 <code>toggle_fullscreen()</code>。</li>
+</ul>
+
+<div class="shot" style="max-width:620px">
+  <img src="assets/v364_user_click.png" alt="用户录屏：手型光标停在「全屏时隐藏」开关上">
+  <div class="cap">用户录屏 t=9.0s（30fps 抽帧）：手型光标（hand2）停在「全屏时隐藏」开关上，开关左侧圆钮在左 = 关。此时面板已完全显示。</div>
+</div>
+
+<h2>二、根因</h2>
+<p>设置面板（<code>SettingsPanel</code>）是用 <code>-alpha</code> + <code>-transparentcolor</code> 的分层窗口做的，弹出时有一段「苹果式」淡入：<code>-alpha 0.0</code> 起步，7 步走到 1.0。问题就出在这段淡入（以及面板首次打开时构造阻塞）上：</p>
+
+<table>
+  <tr><th style="width:26%">环节</th><th>实测行为</th><th style="width:30%">结果</th></tr>
+  <tr><td>淡入 alpha 低时</td><td>本地探针：面板打开后 <code>GetLayeredWindowAttributes</code> 读到 alpha = 0 → 36 → 109 → 182 → 255；alpha=36/255 时 <code>WindowFromPoint(开关中心)</code> 返回的是背后的 <code>Chrome_RenderWidgetHostHWND</code>，到 alpha≥109 才返回面板的 <code>TkChild</code></td><td>淡入期间鼠标「漏」到后面的窗口，点开关 = 点后面的窗口，Tk 根本收不到 <code>&lt;Button-1&gt;</code></td></tr>
+  <tr><td>淡入耗时</td><td>7 步 × 16ms 名义上 0.1 秒，但主循环被面板构造（首次 1.0~1.5 秒：现场渲染 25 张圆角图 + 3 张开关图）挤住，实测打开后约 <b>0.6~0.8 秒</b>才到 255；<code>after(16)</code> 实际间隔 30~250ms</td><td>面板「看起来已经出来了」的这大半秒里都点不动</td></tr>
+  <tr><td>录屏吻合</td><td>录屏亮度曲线：t≈7.33 面板开始出现（66,98,133 → 61,89,122 → 56,81,112 → 50,73,101 → 40,56,79 → 36,49,69）到 t≈7.93 才到稳态；用户的手型光标在 t≈8.2~9.3 反复点开关</td><td>手型光标只能证明 <code>&lt;Motion&gt;</code> 到了，<code>&lt;Button-1&gt;</code> 被分层窗口漏掉：开关永远是灰的</td></tr>
+  <tr><td>命中框太小</td><td><code>_switch_row</code> 只把右边 46×26（逻辑像素）的开关本体登记为命中，左边的文字不算</td><td>手指/触控板稍微偏一两像素就点空</td></tr>
+</table>
+
+<p>为什么上一轮验证没抓到：v3.6.3 的验证是直接调 <code>SettingsPanel._on_click(fake_event(x=648, y=797))</code> 走逻辑层（当然能过），没走真实窗口的命中测试；用 ctypes 合成鼠标事件又在这台机器上投不进 Tk（连普通 Tk 窗口也收不到，见下），于是漏掉了「淡入期间窗口不在命中链上」这一段。</p>
+
+<h2>三、修复（v3.6.4）</h2>
+
+<h3>1）去掉 alpha 淡入，面板从第一帧起就完全不透明 <span class="tag fix">主因</span></h3>
+<pre># SettingsPanel.__init__（v3.6.4）
+try:
+    self.top.wm_attributes("-alpha", 1.0)   # 原来是 0.0 + 7 步 _fade_in
+except tk.TclError:
+    pass</pre>
+<p>删掉 <code>_fade_in</code> 与 <code>_fade_step</code>。分层窗口在 alpha=255 时命中测试正常（实测打开 265ms 内 <code>WindowFromPoint</code> → 面板 <code>TkChild</code>），不会再有点穿窗口。</p>
+
+<h3>2）开关整行可点</h3>
+<pre># _switch_row：原来只有 (sw_x ± sw_w/2, y ± sw_h/2) 这枚 46×26 的开关本体
+self._hit(sw_x - sw_w // 2, y - sw_h // 2, sw_x + sw_w // 2, y + sw_h // 2, kind)
+# v3.6.4 追加整行命中（点文字、行内任意位置都算这一行）
+self._hit(S(10), y - S(16), self.w - S(10), y + S(16), kind, "row")</pre>
+
+<h3>3）点击取证日志</h3>
+<pre># SettingsPanel._on_click 开头：每次点击都记一行到 fs.log
+self.app._fs_trace("click %s @%d,%d" % (kind, e.x, e.y))</pre>
+<p>以后若再出现「点了没反应」，<code>fs.log</code> 里有没有 <code>click …</code> 一行就能分清是点击没送到 Tk，还是送到了但没命中。</p>
+
+<h2>四、验证</h2>
+
+<h3>1）v3.6.3 源码复现（修之前）</h3>
+<pre>面板打开后采样（每 80ms）：
+ 2.20s alpha= 36 hit=Chrome_RenderWidgetHostHWND   ← 点穿
+ 2.41s alpha=109 hit=TkChild
+ 2.74s alpha=182 hit=TkChild
+ 3.02s alpha=255 hit=TkChild
+首次构造耗时：SettingsPanel open 1453.8 ms；之后打开 16 ms（位图走缓存）</pre>
+
+<h3>2）v3.6.4 源码验证</h3>
+<pre>APP_VERSION = 3.6.4
+打开瞬间 alpha right after open = 255
+    1ms alpha=255 hit=Chrome…（窗口尚未上屏）
+  265ms alpha=255 hit=TkChild   ← 命中就绪
+fs hit boxes: [(605, 773, 691, 821), (19, 767, 706, 827)]   ← 开关本体 + 整行
+pick(label area) = ('fs', 'row')
+点击开关中心  → fs_hide = True
+点击文字区域  → fs_hide = False   fs.log: click fs @39,797 / switch -> off</pre>
+
+<h3>3）v3.6.4 安装版</h3>
+<pre>Setup exit 0 · 注册表 DisplayVersion = 3.6.4 · D:\Apps\LingDong-EGGY\灵动岛.exe 14,868,680 字节
+启动后 灵动岛 进程 Responding=True，主窗口「灵动岛 · 硬件状态」
+fs.log: 12-17 13:59:31  z -> bottom  被窗口盖住</pre>
+
+<h2>五、本次的局限（如实记录）</h2>
+<ul>
+  <li>这台机器上 <b>ctypes <code>mouse_event</code> 合成的点击送不进 Tk</b>（对照实验：普通 Tk 窗口的 canvas 也收不到），所以 v3.6.4 的开关验证走的是 Tk 自己的 <code>event_generate(&lt;ButtonPress-1&gt;)</code> / <code>PostMessage(WM_LBUTTONDOWN)</code> 两条路径，都触发了 <code>_on_click → toggle_fullscreen → set_fs_hide</code>。</li>
+  <li>录屏里第二轮点击（t≈19.3~21.0s，面板已完全显示后）是否命中，从画面无法逐帧确认按键动作；但「淡入期间点穿」这条已由本地探针实测坐实，并已修掉。若仍有问题，新版 <code>fs.log</code> 的 <code>click …</code> 行会直接给出答案。</li>
+</ul>
+
+<h2>六、交付</h2>
+<div class="kv">
+  <div><span>代码</span><span><code>D:\LINDONG-EGGY\dynamic_island.py</code> · <code>APP_VERSION = "3.6.4"</code></span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.4-Setup.exe · 16,716,628 字节 · 已静默装到 <code>D:\Apps\LingDong-EGGY</code></span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.6.4.exe · 14,868,680 字节</span></div>
+  <div><span>文档</span><span>README.md 已更新版本号并补充 v3.6.4 说明（去淡入、整行可点、click 日志）</span></div>
+  <div><span>Release</span><span>github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.4</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：</b>开关「点不动」是设置面板的 alpha 淡入造成的——分层窗口 alpha 很低的那零点几秒里，Windows 的命中测试把鼠标漏给后面的窗口，点击根本没送到 Tk（本地探针 <code>WindowFromPoint</code> 实测返回背后的 Chrome）。v3.6.4 去掉了淡入（直接完全不透明出现），并把手型光标所在的整行都纳入命中，另加 <code>click</code> 取证日志。</div>
+
+<footer>2026-12-17 · 自动化流程生成</footer>
+</div>
+</body>
+</html>

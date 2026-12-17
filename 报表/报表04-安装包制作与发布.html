@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 04 · 安装包制作与发布</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  .iconrow { display:flex; align-items:center; gap:20px; background:#fff; border:1px solid var(--line);
+             border-radius:10px; padding:16px; margin:16px 0; }
+  .iconrow img { width:96px; height:96px; border-radius:18px; flex:none; }
+  .iconrow .t { font-size:13.5px; color:var(--sub); }
+  .iconrow .t b { color:var(--ink); font-size:15px; display:block; margin-bottom:4px; }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin:16px 0; }
+  .shot img { width:100%; border-radius:6px; display:block; }
+  .cap { color:var(--sub); font-size:12.5px; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 04 · 把灵动岛打包成安装包</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.1</b> · 提交 <b>a1f545b</b> · 2026-12-15</div>
+</header>
+
+<h2>一、成品</h2>
+<div class="iconrow">
+  <img src="assets/app_icon.png" alt="图标">
+  <div class="t">
+    <b>LingDong-EGGY-v3.6.1-Setup.exe</b>
+    15.94 MB（16,716,106 字节）· Inno Setup 6 编译 · 简体中文向导<br>
+    下载：github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.1
+  </div>
+</div>
+
+<h2>二、安装包做了什么</h2>
+<table>
+  <tr><th style="width:30%">项目</th><th>设置</th></tr>
+  <tr><td>默认安装目录</td><td><code>D:\Apps\LingDong-EGGY</code>；D 盘不存在时自动退回 <code>%LOCALAPPDATA%\Programs\LingDong-EGGY</code></td></tr>
+  <tr><td>权限</td><td>per-user（<code>PrivilegesRequired=lowest</code>），装自己目录，不弹 UAC</td></tr>
+  <tr><td>界面语言</td><td>简体中文 / English 二选一，默认中文</td></tr>
+  <tr><td>界面风格</td><td>Inno 6 现代向导（<code>WizardStyle=modern</code>），安装包自身带图标</td></tr>
+  <tr><td>写入内容</td><td><code>灵动岛.exe</code>（14,869,281 字节）、<code>app.ico</code>、<code>README.md</code>、<code>LICENSE</code></td></tr>
+  <tr><td>快捷方式</td><td>开始菜单「灵动岛」+「卸载 灵动岛」；桌面快捷方式为可选任务（默认不勾）</td></tr>
+  <tr><td>装完动作</td><td>最后一页可直接勾选「立即运行」，静默安装时不自动启动</td></tr>
+  <tr><td>卸载</td><td>删除安装目录与开始菜单项；结束后弹窗问是否连带删除 <code>%LOCALAPPDATA%\LINDONG-EGGY</code> 里的配置（默认「否」，保留主题/材质/显示项）</td></tr>
+  <tr><td>压缩</td><td>lzma2 / max + solid，14.9 MB 的 exe 压出来总共 15.94 MB（exe 本身已是压缩过的 PyInstaller 包，压不动）</td></tr>
+</table>
+
+<h2>三、图标</h2>
+<p>图标不是另画的，直接从源码里内嵌的蛋仔头像（<code>AVATAR_B64</code>，56×56 RGBA 原始像素）还原出来，放大到 1024 画布，加深色圆角底板（<code>#18202C → #090D13</code> 竖向渐变）、一圈冷色描边和底部一条 CPU 蓝强调线，导出 6 个尺寸（256 / 128 / 64 / 48 / 32 / 16）。</p>
+<p>顺带把生成脚本的中间产物（<code>avatar_src.png</code>、<code>avatar_256.png</code>、<code>app_icon_1024.png</code>）加进了 <code>.gitignore</code>，仓库里只留最终的 <code>app.ico</code>。</p>
+
+<h2>四、实测记录</h2>
+<p><b>1）安装</b>（静默 <code>/VERYSILENT /LANG=chs</code>）：</p>
+<table>
+  <tr><th>检查</th><th>结果</th></tr>
+  <tr><td>退出码</td><td>0</td></tr>
+  <tr><td>安装目录</td><td><code>D:\Apps\LingDong-EGGY</code> ✅</td></tr>
+  <tr><td>文件清单</td><td>灵动岛.exe 14,869,281 / app.ico 42,094 / LICENSE 1,090 / README.md 24,618 / unins000.exe 4,392,438 / unins000.dat 4,805</td></tr>
+  <tr><td>开始菜单</td><td>灵动岛.lnk、卸载 灵动岛.lnk ✅</td></tr>
+  <tr><td>注册表卸载项</td><td>HKCU 下存在，InstallLocation = <code>D:\Apps\LingDong-EGGY\</code> ✅</td></tr>
+</table>
+
+<p><b>2）运行</b>：装好的 exe 双击启动正常，两个进程（PyInstaller 引导 + 主程序），内存 9 MB + 66 MB，六列全部在跑：</p>
+<div class="shot">
+  <img src="assets/installed_run.png" alt="安装后运行">
+  <div class="cap">安装版实机截图：CPU 6% / 内存 68% / GPU 29% / 磁盘 61% / 电池 70% / 网络 ↓16K ↑89B，网络列与齿轮之间有清晰分隔。</div>
+</div>
+
+<p><b>3）卸载</b>（静默）：</p>
+<table>
+  <tr><th>检查</th><th>结果</th></tr>
+  <tr><td>安装目录</td><td>已删除 ✅</td></tr>
+  <tr><td>开始菜单项</td><td>已删除 ✅</td></tr>
+  <tr><td>卸载注册项</td><td>已清空 ✅</td></tr>
+  <tr><td>配置文件</td><td>保留 <code>%LOCALAPPDATA%\LINDONG-EGGY\config.json</code>（静默模式默认「不删」，与设计一致）✅</td></tr>
+</table>
+<p>卸载测试完又静默装回来并启动了，现在屏幕上跑的就是安装版（不是绿色版，也不是源码直跑）。</p>
+
+<h2>五、遇到的两个坑</h2>
+<ul>
+  <li><b>静默安装 Inno Setup 一直退出码 1</b>：先用 <code>/VERYSILENT /DIR=...</code> 直接跑，失败了四次，日志也没生成。原因是安装器需要 per-user 模式才不触发提权，而且下载到的第一份安装器只有 1.35 MB（截断的），真正完整的是 4.94 MB。换成 <code>winget install --location</code> 一次成功。</li>
+  <li><b>脚本里的 <code>FileOpen</code> 编译不过</b>：那是 Delphi 的函数，Inno 的 Pascal Script 没有。删掉自己写的占用检查，改用 Inno 自带的 <code>CloseApplications=yes</code>（Restart Manager），要更新的文件被占用时它会提示用户关闭程序。</li>
+</ul>
+
+<h2>六、交付</h2>
+<div class="kv">
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.1-Setup.exe · 16,716,106 字节 · HEAD 200 ✅</span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.6.1.exe · 14,869,281 字节（未变）</span></div>
+  <div><span>脚本</span><span><code>安装包\LingDong-EGGY.iss</code></span></div>
+  <div><span>图标</span><span><code>安装包\app.ico</code> · 42,094 字节 · 6 个尺寸</span></div>
+  <div><span>提交</span><span>a1f545b · 已推送 main（远程 HEAD 一致）</span></div>
+  <div><span>Release</span><span>v3.6.1 · 说明顶部已加「两个下载，选一个」</span></div>
+  <div><span>编译工具</span><span><code>D:\Tools\InnoSetup6\ISCC.exe</code>（D 盘，见报表 03）</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：安装包已做完并发布。</b>装、跑、卸三条链路都实测通过，附件已挂到 v3.6.1。</div>
+
+<footer>2026-12-15 · 自动化流程生成</footer>
+</div>
+</body>
+</html>

@@ -42,7 +42,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.6.3"
+APP_VERSION = "3.6.4"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -7642,27 +7642,14 @@ class SettingsPanel:
         self.top.bind("<Escape>", lambda _e: self.close())
         self.top.lift()
 
-        # 苹果式的淡入：alpha 从 0 走到 1（系统不支持就跳过）
-        self._fade_step = 0
+        # v3.6.4：去掉从 alpha=0 开始的淡入。分层窗口在 alpha 很低的那段时间里
+        # Windows 的命中测试会把鼠标漏给后面的窗口（本地实测 alpha=36/255 时
+        # WindowFromPoint 返回的是背后的 Chrome），面板刚弹出的零点几秒里点
+        # 什么都点空、点穿 —— 开关点不动就是这么来的。直接以完全不透明出现。
         try:
-            self.top.wm_attributes("-alpha", 0.0)
+            self.top.wm_attributes("-alpha", 1.0)
         except tk.TclError:
-            self._fade_step = 99
-        else:
-            self.top.after(16, self._fade_in)
-
-    def _fade_in(self):
-        if self._fade_step >= 99:
-            return
-        self._fade_step += 1
-        a = min(1.0, self._fade_step / 7.0)
-        try:
-            self.top.wm_attributes("-alpha", a)
-        except tk.TclError:
-            self._fade_step = 99
-            return
-        if a < 1.0:
-            self.top.after(16, self._fade_in)
+            pass
 
     # ------------------------------------------------------------ 绘制
     def _keep(self, img):
@@ -7813,6 +7800,9 @@ class SettingsPanel:
                               knob_off=SW_KNOB, knob_on="#FFFFFF")))
         self._hit(sw_x - sw_w // 2, y - sw_h // 2, sw_x + sw_w // 2, y + sw_h // 2,
                   kind)
+        # v3.6.4：整行都能点。以前只有右边那枚 46x26 的开关本体算命中，手指/
+        # 触控板稍偏一两个像素就点空；现在点文字或行内任意位置都算这一行。
+        self._hit(S(10), y - S(16), self.w - S(10), y + S(16), kind, "row")
 
     def _action(self, y, label, kind, danger=False):
         c = self.canvas
@@ -7848,6 +7838,12 @@ class SettingsPanel:
 
     def _on_click(self, e):
         kind, payload = self._pick(e.x, e.y)
+        # v3.6.4 取证：面板上的每次点击记一行到 fs.log，万一「点了没反应」
+        # 再出现，一眼能看出是点击根本没送到 Tk，还是送到了但没命中。
+        try:
+            self.app._fs_trace("click %s @%d,%d" % (kind, e.x, e.y))
+        except Exception:
+            pass
         if kind == "close":
             self.close()
         elif kind == "theme":

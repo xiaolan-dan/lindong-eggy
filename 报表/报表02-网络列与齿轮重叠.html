@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>修复报表 02 · 网络列与齿轮重叠</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#7c5cff; --warn:#d9480f; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f7f6fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#efedf8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#4b2fbf; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f2f0fb; font-weight:600; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h3 { margin:0 0 8px; font-size:14px; }
+  .card.bad h3 { color:var(--warn); }
+  .card.good h3 { color:#1f9254; }
+  .card img { width:100%; border-radius:6px; display:block; border:1px solid #eef1f6; }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin:16px 0; }
+  .shot img { width:100%; border-radius:6px; display:block; }
+  .cap { color:var(--sub); font-size:12.5px; margin-top:8px; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  .num { font-family:"Bahnschrift",Consolas,monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>修复报表 02 · 网络列数值压到齿轮</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.1</b> · 提交 <b>929a3d5</b> · 2026-12-13</div>
+</header>
+
+<h2>一、用户看到的现象</h2>
+<p>胶囊最右侧的「网络」列显示 <code>↓192K ↑3.2K</code> 这类双速率时，文字会顶到右边的分隔线甚至齿轮上，看起来像网络参数和齿轮叠在一起。</p>
+
+<div class="cards">
+  <div class="card bad">
+    <h3>修复前（网络列 112）</h3>
+    <img src="assets/bug_net_overlap.png" alt="重叠">
+  </div>
+  <div class="card good">
+    <h3>修复后（网络列 132）</h3>
+    <img src="assets/fix_net_zoom.png" alt="不重叠">
+  </div>
+</div>
+
+<h2>二、为什么会越界</h2>
+<p>网络列宽原本是 112（96 DPI 逻辑像素）。列内布局是「圆环 9 + 文本起点 23」，所以文本可用的宽度只有 <code>112 − 23 = 89</code> 逻辑像素。在这台 2× DPI 的机器上，<code>S(89) = 173</code> 物理像素。</p>
+<p>而数值字体 Bahnschrift Bold 11pt 实测：</p>
+<table>
+  <tr><th>样本</th><th>实测宽度（物理像素）</th><th>旧可用 173</th><th>新可用 210</th></tr>
+  <tr><td><span class="num">↓0B ↑0B</span></td><td>114</td><td>✅</td><td>✅</td></tr>
+  <tr><td><span class="num">↓192K ↑3.2K</span></td><td>159</td><td>⚠ 贴近边缘</td><td>✅</td></tr>
+  <tr><td><span class="num">↓1.2M ↑85K</span></td><td>150</td><td>⚠</td><td>✅</td></tr>
+  <tr><td><span class="num">↓999M ↑999M</span></td><td>180</td><td>❌ 越界 7px</td><td>✅</td></tr>
+</table>
+<p class="cap">表里的旧可用宽度按原字号（fit = 0.973、11pt）计；极值样本在旧列宽下已经确定越界，日常样本则是「贴着边」，加上箭头字形和字距，视觉上就压到了分隔线。</p>
+
+<h2>三、改了什么</h2>
+<table>
+  <tr><th style="width:34%">改动</th><th>作用</th></tr>
+  <tr><td><code>ALL_COLUMNS</code> 里网络列宽 <code>112 → 132</code></td>
+      <td>文本可用宽度从 <code>S(89)=173</code> 提到 <code>S(105)=210</code>，最长的 <code>↓999M ↑999M</code> 也还有 30px 余量</td></tr>
+  <tr><td>新增降级字号 <code>f_val_s</code>（比主数值小 1 号）</td>
+      <td>每次刷新先 <code>measure()</code> 当前文本，超过列可用宽度就临时换小一号字，保证任何数值都不会压到分隔线和齿轮</td></tr>
+  <tr><td>列宽记进 <code>self._cols[key]["cw"]</code></td>
+      <td>可用宽度由该列实际宽度算出，以后单列显示 / 改列宽都不用再手抄魔数</td></tr>
+</table>
+
+<div class="shot">
+  <img src="assets/fix_net_full.png" alt="整条胶囊">
+  <div class="cap">修复后整条胶囊：<code>↓32K ↑314B</code> 与右侧齿轮之间有明确的分隔线和留白，六列布局未被挤变形。</div>
+</div>
+
+<h2>四、副作用与代价</h2>
+<ul>
+  <li>整条胶囊宽了 20 逻辑像素，<code>STRIP_W</code> 从 658 变 678，自适应系数 <code>fit</code> 由 0.973 落到 0.944——也就是六列全开时整体<b>略小一点点</b>（约 3%），换来了网络列不再挤</li>
+  <li>字号基准仍取六列的满配宽度，关掉几列时字不会变大（和之前一致）</li>
+  <li>「断网」提示会把字号恢复成主字号，红字不缩小</li>
+</ul>
+
+<h2>五、交付</h2>
+<div class="kv">
+  <div><span>版本</span><span>v3.6.1</span></div>
+  <div><span>源码提交</span><span>929a3d5 &nbsp;·&nbsp; 已推送 main</span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.1.exe &nbsp;·&nbsp; 14,869,281 字节 &nbsp;·&nbsp; HEAD 200</span></div>
+  <div><span>Release</span><span>https://github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.1</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：已修复。</b>网络列加宽到 132 并加了自动降字号兜底，实测四种极端数值都在列内，与齿轮、分隔线不再接触。</div>
+
+<footer>本报表由自动化流程在修复完成后生成 · 2026-12-13 17:42 (UTC+8)</footer>
+</div>
+</body>
+</html>

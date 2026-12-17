@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 03 · 软件与缓存搬到 D 盘</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#1f9d6b; --warn:#c2410c; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f5faf7; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#e9f4ee; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#186b4a; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#eef7f2; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:170px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  .note { background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:12px 16px; font-size:13.5px; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  .bar { height:22px; border-radius:5px; background:#1f9d6b; }
+  .barwrap { background:#e7eef2; border-radius:5px; width:100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 03 · 该任务所需软件与缓存全部搬到 D 盘</h1>
+  <div class="meta">机器 <b>张彧墨</b> · 2026-12-15 · 起因：C 盘只剩 6~7 GB，D 盘剩 181 GB</div>
+</header>
+
+<h2>一、搬家清单</h2>
+<table>
+  <tr><th style="width:30%">对象</th><th style="width:32%">原来在 C 盘</th><th style="width:26%">现在在 D 盘</th><th>占用</th></tr>
+  <tr>
+    <td>Inno Setup 6.7.3（安装包制作工具）</td>
+    <td><code>%LOCALAPPDATA%\Programs\Inno Setup 6</code></td>
+    <td><code>D:\Tools\InnoSetup6</code></td>
+    <td>32.6 MB</td>
+  </tr>
+  <tr>
+    <td>pip 下载缓存</td>
+    <td><code>%LOCALAPPDATA%\pip\Cache</code></td>
+    <td><code>D:\Tools\cache\pip</code></td>
+    <td>66.9 MB</td>
+  </tr>
+  <tr>
+    <td>用户临时目录 TEMP / TMP</td>
+    <td><code>%LOCALAPPDATA%\Temp</code></td>
+    <td><code>D:\Tools\cache\temp</code></td>
+    <td>新建，以后临时文件写这里</td>
+  </tr>
+  <tr>
+    <td>PyInstaller 配置与运行时缓存</td>
+    <td><code>%LOCALAPPDATA%\pyinstaller</code>（原本就没生成）</td>
+    <td><code>D:\Tools\cache\pyinstaller</code></td>
+    <td>新建</td>
+  </tr>
+  <tr>
+    <td>工具安装器原件（重装不用再下）</td>
+    <td>临时目录，已删</td>
+    <td><code>D:\Tools\_dl\innosetup-6.7.3.exe</code></td>
+    <td>4.7 MB</td>
+  </tr>
+</table>
+<p>另外把 C 盘 <code>Temp</code> 里 24 小时前的旧文件清了一遍，释放 4.9 MB（剩 16.1 MB 是正在用的，没动）。</p>
+
+<h2>二、写进环境变量的四条规则</h2>
+<p>只搬目录不够 —— 程序下次还会往默认位置写。所以把这几个用户级环境变量改了，新开的终端和新启动的程序都会读新值：</p>
+<div class="kv">
+  <div><span>PIP_CACHE_DIR</span><span><code>D:\Tools\cache\pip</code></span></div>
+  <div><span>TEMP</span><span><code>D:\Tools\cache\temp</code></span></div>
+  <div><span>TMP</span><span><code>D:\Tools\cache\temp</code></span></div>
+  <div><span>PYINSTALLER_CONFIG_DIR</span><span><code>D:\Tools\cache\pyinstaller</code></span></div>
+</div>
+<p style="margin-top:12px">已经开着的程序（包括这个对话里的豆包客户端）要重启一次才会读到新值，这不影响它们继续用旧的 C 盘临时目录，也不影响搬家结果。</p>
+
+<h2>三、以后装软件怎么放 D 盘</h2>
+<p>Windows 没有「全局默认安装路径」这个开关，能做的是把规则写下来并照做。已经在 <code>D:\Tools\README.md</code> 里记了一份：</p>
+<ul>
+  <li>新软件一律装到 <code>D:\Tools\&lt;软件名&gt;</code>，不用默认的 <code>C:\Program Files</code> 或 <code>%LOCALAPPDATA%\Programs</code></li>
+  <li>winget 安装时加 <code>--location "D:\Tools\&lt;软件名&gt;"</code>（Inno / NSIS / MSI 的安装器一般都认）</li>
+  <li>便携版直接解压到 <code>D:\Tools\&lt;软件名&gt;</code></li>
+</ul>
+<p>这次 Inno Setup 就是用 <code>winget install --location</code> 装进 D 盘的，注册表里的卸载项也一并指向 <code>D:\Tools\InnoSetup6\</code>，控制面板能正常卸载。</p>
+
+<h2>四、验证</h2>
+<table>
+  <tr><th style="width:34%">检查项</th><th>结果</th></tr>
+  <tr><td><code>D:\Tools\InnoSetup6\ISCC.exe</code> 存在</td><td>✅ 1,456,272 字节</td></tr>
+  <tr><td>ISCC 能编译</td><td>✅ 写了个最小脚本编译通过，用时 0.875 秒，产出 <code>setup-test.exe</code>（2,097,146 字节）</td></tr>
+  <tr><td>简体中文语言包</td><td>✅ <code>Languages\ChineseSimplified.isl</code> 21,516 字节，编译时被正确读取</td></tr>
+  <tr><td>pip 缓存搬迁</td><td>✅ D 盘 66.9 MB，C 盘原目录已不存在</td></tr>
+  <tr><td>环境变量</td><td>✅ 四条全部生效（User 级）</td></tr>
+  <tr><td>注册表卸载项指向</td><td>✅ <code>D:\Tools\InnoSetup6\unins000.exe</code></td></tr>
+</table>
+
+<h2>五、磁盘现状</h2>
+<table>
+  <tr><th>盘</th><th>剩余</th><th>本次搬运释放</th></tr>
+  <tr><td>C:</td><td>6.4 GB</td><td>约 104 MB（32.6 + 66.9 + 4.9）</td></tr>
+  <tr><td>D:</td><td>176.9 GB</td><td>—</td></tr>
+</table>
+<div class="note">
+  C 盘剩余空间这次没有明显变大，是因为同一时间段里还下载了两次安装器、跑了打包和安装测试，这些临时文件本身就写进了 C 盘。真正的收益是<b>以后</b>：pip 下载、程序临时文件、PyInstaller 缓存都不再往 C 盘堆。
+</div>
+
+<h2>六、目录总览</h2>
+<table>
+  <tr><th style="width:34%">路径</th><th>内容</th><th>大小</th></tr>
+  <tr><td><code>D:\Tools\InnoSetup6\</code></td><td>Inno Setup 6.7.3 主体 + 中文语言包</td><td>32.6 MB</td></tr>
+  <tr><td><code>D:\Tools\cache\pip\</code></td><td>pip 下载缓存</td><td>66.9 MB</td></tr>
+  <tr><td><code>D:\Tools\cache\temp\</code></td><td>临时文件（TEMP/TMP 新家）</td><td>—</td></tr>
+  <tr><td><code>D:\Tools\cache\pyinstaller\</code></td><td>PyInstaller 缓存</td><td>—</td></tr>
+  <tr><td><code>D:\Tools\_dl\</code></td><td>安装器原件</td><td>4.7 MB</td></tr>
+  <tr><td><code>D:\Tools\README.md</code></td><td>约定说明 + 回退命令</td><td>—</td></tr>
+</table>
+
+<div class="verdict" style="margin-top:24px"><b>结论：已完成。</b>Inno Setup、pip 缓存、TEMP/TMP、PyInstaller 缓存四项全部落在 D 盘，四条环境变量已写入用户配置，ISCC 编译测试通过。</div>
+
+<footer>2026-12-15 · 自动化流程生成</footer>
+</div>
+</body>
+</html>

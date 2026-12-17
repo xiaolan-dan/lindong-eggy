@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>修复报表 01 · 玻璃层压灰与点击失灵</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --warn:#d9480f; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h3 { margin:0 0 8px; font-size:14px; }
+  .card.bad h3 { color:var(--warn); }
+  .card.good h3 { color:#1f9254; }
+  .card img { width:100%; border-radius:6px; display:block; border:1px solid #eef1f6; }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin:16px 0; }
+  .shot img { width:100%; border-radius:6px; display:block; }
+  .cap { color:var(--sub); font-size:12.5px; margin-top:8px; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>修复报表 01 · 玻璃层压灰、胶囊点不动</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.1</b> · 提交 <b>929a3d5</b> · 2026-12-13</div>
+</header>
+
+<h2>一、用户看到的现象</h2>
+<p>在亚克力 / 液体玻璃 / 毛玻璃任意一种玻璃材质下，一直点胶囊的空白处，整条胶囊会突然蒙上一层灰白的「滤镜」：文字和圆环发虚发灰、头像变暗，桌面图标从胶囊里透出来，而且这时候齿轮、头像、右键全都点不动，只能等自己恢复。</p>
+
+<div class="cards">
+  <div class="card bad">
+    <h3>故障态（用户录屏抽帧 f_026）</h3>
+    <img src="assets/bug_glass.png" alt="故障态">
+  </div>
+  <div class="card good">
+    <h3>修复后（同一位置、毛玻璃）</h3>
+    <img src="assets/fix_net_full.png" alt="修复后">
+  </div>
+</div>
+
+<h2>二、根因</h2>
+<p>玻璃模式下胶囊是<b>两层窗口</b>：底图在独立 <code>Toplevel</code>（抠色 + 半透明），文字、圆环、头像、齿轮在不透明的主窗上。为了不被其他窗口压住，两层都设了 <code>-topmost</code>，玻璃层用 <code>SetWindowPos(hwndInsertAfter=主窗)</code> 插在主窗正下方。</p>
+<p>但胶囊的透明像素（抠掉的圆头和边缘）会把鼠标放行给下层的玻璃层，系统在放行的那一下会把玻璃层<b>激活并提到 topmost 组的最上层</b>——于是 72% 不透明的毛玻璃底图反过来盖住了主窗，视觉上就是那层灰白滤镜，同时鼠标事件全被玻璃层吃掉，齿轮（主窗上的 canvas item）自然点不动。</p>
+<p>原来只有建窗和切换 z 序时才会把它压回去，所以连点几下、玻璃层被提几次之后就一直停在上面。</p>
+
+<h2>三、改了什么</h2>
+<table>
+  <tr><th style="width:34%">改动</th><th>作用</th></tr>
+  <tr><td>玻璃层加扩展样式 <code>WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW</code></td>
+      <td>让它<b>永远不会被激活</b>，从源头上不再被系统抬到 topmost 上层，也不在任务栏露头</td></tr>
+  <tr><td>新增 <code>_glass_reassert()</code></td>
+      <td>判空后调用 <code>_glass_under()</code>，把玻璃层重新插回主窗正下方；在 <code>_morph_enter</code> / <code>_morph_leave</code> / <code>_morph_press</code> / <code>_morph_release</code> 开头，以及每 1.5 秒的全屏巡检末尾都调一次</td></tr>
+  <tr><td><code>_apply_morph</code> 判空修正</td>
+      <td>原来是 <code>if self._panel_item is None: return</code>，玻璃模式下底图在玻璃层、<code>_panel_item</code> 恒为 None，动画全程空转却照改高度；改成 <code>_panel_item</code> 和 <code>_gitem</code> 都为空才返回</td></tr>
+</table>
+
+<h2>四、验证数据</h2>
+<p><b>1）悬停全程 z 序</b>（窗口枚举顺序，越靠后越靠下）：</p>
+<table>
+  <tr><th>采样</th><th>z 序</th><th>h</th><th>hover</th></tr>
+  <tr><td>悬停前</td><td><code>root → … → glass → …</code></td><td>86</td><td>False</td></tr>
+  <tr><td>悬停 1</td><td><code>root → … → glass → …</code></td><td>100</td><td>True</td></tr>
+  <tr><td>悬停 2</td><td><code>root → … → glass → …</code></td><td>100</td><td>True</td></tr>
+</table>
+<p class="cap">修复前同一次采样的第 2、3 拍会变成 <code>… glass → root …</code>，即玻璃层跑到主窗上面，<code>hover</code> 也会在 True/False 之间抖。</p>
+
+<p><b>2）连点空白处压力测试</b>：8 个空白坐标循环点 20 次后，z 序仍是 <code>root</code> 在 <code>glass</code> 之上，高度正常回落到 86。</p>
+
+<p><b>3）齿轮可点性</b>：紧接着点齿轮，<code>_on_gear_click</code> → <code>_toggle_settings</code> 正常触发，1.5 秒后 <code>app._settings</code> 是 <code>SettingsPanel</code> 实例（修复前一直是 <code>None</code>）。木头 / 毛玻璃 / 亚克力 / 液体玻璃四种材质逐一试过，齿轮都能打开设置面板。</p>
+
+<h2>五、顺带说明</h2>
+<ul>
+  <li>玻璃状态下图标、文字仍然<b>不参与</b>玻璃层的半透明和滤镜，它们永远画在不透明的主窗上，所以不会被压灰</li>
+  <li>玻璃层不再抢焦点，点胶囊不会把当前窗口的输入焦点抢走</li>
+</ul>
+
+<h2>六、交付</h2>
+<div class="kv">
+  <div><span>版本</span><span>v3.6.1（<code>APP_VERSION = "3.6.1"</code>）</span></div>
+  <div><span>源码提交</span><span>929a3d5 &nbsp;·&nbsp; 已推送 main</span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.1.exe &nbsp;·&nbsp; 14,869,281 字节 &nbsp;·&nbsp; HEAD 200</span></div>
+  <div><span>Release</span><span>https://github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.1</span></div>
+  <div><span>源码备份</span><span>.backup\LINDONG-EGGY_src_20261213_1730.zip &nbsp;·&nbsp; 4,408,490 字节</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：已修复并通过验证。</b>玻璃层不再被系统抬到主窗上方，胶囊空白处连点 20 次后齿轮依然可点，设置面板正常打开。</div>
+
+<footer>本报表由自动化流程在修复完成后生成 · 2026-12-13 17:40 (UTC+8)</footer>
+</div>
+</body>
+</html>

@@ -28,8 +28,8 @@ python dynamic_island.py
 
 **不想装 Python**：直接下 [Releases](https://github.com/xiaolan-dan/lindong-eggy/releases/latest) 里的两个文件之一——
 
-- **安装包**（推荐）：`LingDong-EGGY-v3.6.3-Setup.exe`，约 16 MB。双击安装，默认装到 `D:\Apps\LingDong-EGGY`（D 盘不可用时退回 `%LOCALAPPDATA%\Programs\LingDong-EGGY`），中文向导、可勾选桌面快捷方式、装完可直接启动，控制面板里能卸载
-- **绿色版**：`LingDong-EGGY-v3.6.3.exe`，约 14 MB。单文件、免安装，双击就能跑，首次启动要解包，慢一两秒是正常的
+- **安装包**（推荐）：`LingDong-EGGY-v3.6.4-Setup.exe`，约 16 MB。双击安装，默认装到 `D:\Apps\LingDong-EGGY`（D 盘不可用时退回 `%LOCALAPPDATA%\Programs\LingDong-EGGY`），中文向导、可勾选桌面快捷方式、装完可直接启动，控制面板里能卸载
+- **绿色版**：`LingDong-EGGY-v3.6.4.exe`，约 14 MB。单文件、免安装，双击就能跑，首次启动要解包，慢一两秒是正常的
 
 安装包脚本在 `安装包\LingDong-EGGY.iss`，用 Inno Setup 6 编译：
 
@@ -37,7 +37,7 @@ python dynamic_island.py
 "D:\Tools\InnoSetup6\ISCC.exe" "安装包\LingDong-EGGY.iss"
 ```
 
-产物是 `dist\LingDong-EGGY-v3.6.3-Setup.exe`。卸载时可以选择是否连带删除 `%LOCALAPPDATA%\LINDONG-EGGY` 里的配置（主题、材质、显示项）。
+产物是 `dist\LingDong-EGGY-v3.6.4-Setup.exe`。卸载时可以选择是否连带删除 `%LOCALAPPDATA%\LINDONG-EGGY` 里的配置（主题、材质、显示项）。
 
 打包自己改过的版本：
 
@@ -205,7 +205,7 @@ python 素材\make_photos.py
 ## 常见问题
 
 **条悬在任务栏 / 别人窗口上面**
-「全屏时隐藏」**默认是关的**（v3.6.2 起；v3.6.3 起只认真全屏）。开着时只有真全屏程序（F11 浏览器、全屏视频、游戏）会让胶囊藏起来，退出全屏约 1.5 秒回来；普通窗口压住胶囊只把它**置底**（退到所有窗口最下面，上面露空就回到最上层），不会让胶囊消失，开关随时还能在设置面板 / 右键菜单里开关。要是还遇到该藏没藏，看 `%LOCALAPPDATA%\LINDONG-EGGY\fs.log`——每次藏/显示/置底都会写一行，含判断依据、窗口类名、矩形、覆盖面积和系统通知状态；行尾带 `[switch off]` 或出现 `switch -> off` 就说明是开关本身被关了，不是检测没命中。
+「全屏时隐藏」**默认是关的**（v3.6.2 起；v3.6.3 起只认真全屏）。开着时只有真全屏程序（F11 浏览器、全屏视频、游戏）会让胶囊藏起来，退出全屏约 1.5 秒回来；普通窗口压住胶囊只把它**置底**（退到所有窗口最下面，上面露空就回到最上层），不会让胶囊消失，开关随时还能在设置面板 / 右键菜单里开关。要是还遇到该藏没藏，看 `%LOCALAPPDATA%\LINDONG-EGGY\fs.log`——每次藏/显示/置底都会写一行，含判断依据、窗口类名、矩形、覆盖面积和系统通知状态；行尾带 `[switch off]` 或出现 `switch -> off` 就说明是开关本身被关了，不是检测没命中。**v3.6.4**：设置面板不再从 `alpha=0` 淡入——分层窗口在 alpha 很低的那会儿，Windows 会把鼠标命中测试漏给后面的窗口（本地实测 alpha=36/255 时 `WindowFromPoint` 返回的是背后的 Chrome），面板刚弹出的零点几秒里点什么都点空、点穿，这就是「开关点了没反应」的来由；现在面板以完全不透明出现，从第一帧起就能点。开关这一行整行都可点（点文字也算），每次点击会往 `fs.log` 记一行 `click <命中项> @x,y`，下次再有点不动的情况一看日志就知道点击有没有送到 Tk。
 
 **双击启动没反应 / 提示「已经在运行」**
 程序是单实例的：已经有份灵动岛在跑时，再启动会弹一句提示然后退出，不会叠出第二条胶囊。要换新版就先右键旧的「退出灵动岛」再开。

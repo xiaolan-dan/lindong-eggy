@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 05 · 启动后胶囊消失 与 「全屏时隐藏」开关修复</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin:16px 0; }
+  .shot img { width:100%; border-radius:6px; display:block; }
+  .cap { color:var(--sub); font-size:12.5px; margin-top:8px; }
+  .two { display:flex; gap:14px; }
+  .two > div { flex:1; }
+  .two img { width:100%; border-radius:6px; display:block; }
+  pre { background:#0f1620; color:#cfe3ff; border-radius:8px; padding:14px 16px; font-size:12.5px;
+        overflow:auto; line-height:1.6; font-family:"Cascadia Mono",Consolas,monospace; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; margin-right:6px; }
+  .tag.fix { background:#eaf6ee; color:#1f9254; border:1px solid #bfe3cb; }
+  .tag.bug { background:#fdeeee; color:#c0392b; border:1px solid #f3c6c6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 05 · 启动后胶囊消失 与 「全屏时隐藏」开关修复</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.2 / v3.6.3</b> · 提交 <b>40d433b</b>、<b>5a5745d</b> · 2026-12-16 ~ 12-17</div>
+</header>
+
+<h2>一、现象</h2>
+<ul>
+  <li><span class="tag bug">bug 1</span>安装版（v3.6.1）启动后胶囊出现约 3 秒就消失，再次启动弹出「灵动岛已经在运行了」提示后也只是一小会儿；本机源码直跑没这个问题。<b>只在新装 / 换电脑（没有旧配置）时出现</b>。</li>
+  <li><span class="tag bug">bug 2</span>v3.6.2 修完默认值后，在设置面板把「全屏/遮挡时隐藏」开关<b>打开</b>——胶囊连着设置面板一起被藏起来，岛没了、开关也再没地方去关。</li>
+</ul>
+
+<div class="shot">
+  <div class="two">
+    <div><img src="assets/v362_island_shown.png" alt="初始启动：胶囊还在"><div class="cap">用户录屏「初始启动」第 8 秒：桌面状态，胶囊在顶部（正显示 8% / 14% / 45° / 57% / 78% / ↓0B ↑0B）</div></div>
+    <div><img src="assets/v362_island_gone.png" alt="2 秒后：胶囊没了"><div class="cap">第 10 秒：胶囊已经消失，只剩桌面和第二节点的提示框</div></div>
+  </div>
+</div>
+
+<h2>二、根因</h2>
+<p>都在 <code>dynamic_island.py</code> 的「全屏/遮挡时隐藏」这条链路（<code>_fullscreen_tick</code> → <code>_covered_by_window</code>，每 1.5 秒一次巡检）：</p>
+
+<table>
+  <tr><th style="width:26%">环节</th><th>原来的行为</th><th style="width:30%">结果</th></tr>
+  <tr><td>新配置默认值</td><td><code>self._fs_hide = bool(cfg.get("fs_hide", True))</code> —— 没配置文件时默认<b>开</b></td><td>旧电脑有 config 里存着 <code>fs_hide:false</code> 才没事 → 只有「安装版 / 别的电脑」中招</td></tr>
+  <tr><td>「遮挡」判定</td><td><code>_covered_by_window()</code> 从 z 序顶端往下扫，任何<b>可见顶层窗口</b>和胶囊矩形相交 ≥6% 就算 covered（最大化的浏览器、聊天窗口全算）</td><td>桌面上几乎总有这种窗口 → covered 恒为 <code>True</code></td></tr>
+  <tr><td>隐藏触发</td><td>covered 连续 2 拍（约 3 秒）→ <code>root.withdraw()</code> + <code>gtop.withdraw()</code></td><td>启动后 ~3 秒胶囊消失</td></tr>
+  <tr><td>恢复条件</td><td>要 <code>_fs_streak &lt;= -1</code>：从 3 递减到 -1 得 4 拍（约 6 秒）</td><td>窗口不动时 streak 恒 3 → <b>永远不回来</b>；写 README 说的「1.5 秒回来」也对不上</td></tr>
+  <tr><td>日志</td><td><code>_fs_trace()</code> 往 <code>%LOCALAPPDATA%\LINDONG-EGGY\fs.log</code> 写，但目录不存在也不创建</td><td>新装机没有配置目录 → 一行日志都没有，没法取证</td></tr>
+  <tr><td>开关陷阱</td><td>开关开着 → 上面那条 <code>covered</code> 同样触发隐藏，并顺手把 <code>_settings</code> 关闭</td><td>打开开关 → 岛和面板一起没了 → 再也没法关回去（只能删 <code>config.json</code>）</td></tr>
+</table>
+
+<h2>三、修复</h2>
+
+<h3>v3.6.2 · 提交 40d433b <span class="tag fix">启动后消失</span></h3>
+<ul>
+  <li><b>新配置 <code>fs_hide</code> 默认值 True → False</b>：新装 / 换电脑开箱就是「不隐藏」，老配置里存过的照旧。<code>self._fs_hide = bool(cfg.get("fs_hide", False))</code></li>
+  <li><b>恢复条件</b>：<code>else if hidden &amp;&amp; (not covered || !fs_hide)</code> → 遮挡一消失，下一拍（≤1.5 秒）立刻回来（原来要 4 拍 ≈ 6 秒）</li>
+  <li><b><code>_fs_trace</code> 写日志前 <code>os.makedirs(_cfg_dir(), exist_ok=True)</code></b>：没有配置目录时也会自动建，新装机能留 fs.log</li>
+</ul>
+
+<h3>v3.6.3 · 提交 5a5745d <span class="tag fix">开关问题</span></h3>
+<ul>
+  <li><b>隐藏只认「真全屏」</b>：<code>if self._fs_hide and fs and self._fs_streak &gt;= 2</code> —— <code>fs</code> 只来自 <code>_fullscreen_probe()</code>：系统 <code>SHQueryUserNotificationState</code> 报 2/3/4/7（全屏视频、F11、独占全屏游戏）、或前台顶层窗口覆盖所在显示器 ≥95% 且贴边（无边框全屏）；最大化窗口 <code>IsZoomed</code> 不算</li>
+  <li><b>普通窗口（含最大化浏览器、聊天窗口）压在胶囊顶 → 只置底</b>（<code>HWND_BOTTOM</code>，<code>_apply_z(not covered)</code>），头顶露出来就回最上层；不管开关开还是关都一样，<b>不再隐藏</b></li>
+  <li><b>开关文案</b>：设置面板 + 右键菜单「全屏/遮挡时隐藏」→「<b>全屏时隐藏</b>」</li>
+  <li><b>全屏计数</b>：不在全屏就清零（原 -3 ~ +3 的双向计数）→ 进全屏连续 2 拍（约 3 秒）就藏，退出全屏下一拍（约 1.5 秒）回来</li>
+</ul>
+
+<div class="shot" style="max-width:420px">
+  <img src="assets/v363_settings.png" alt="v3.6.3 设置面板">
+  <div class="cap">v3.6.3 设置面板：开关已改名「全屏时隐藏」，默认关（灰色）</div>
+</div>
+
+<h2>四、实测记录</h2>
+
+<h3>1）v3.6.1 复现（全新配置、装好的 exe）</h3>
+<pre>0.0s ~ 5.1s  (PyInstaller 解包 + 启动，无窗口)
+5.1s  TkTopLevel visible=True  rect=320,6 640x51   ← 胶囊出现
+8.6s  TkTopLevel visible=False                      ← 3.5 秒后消失
+之后一直 False</pre>
+<p>同一次运行里 <code>fs.log</code> 根本没写出来（目录不存在）。源码侧探针日志：</p>
+<pre>1.4s  hidden=False streak=0  fs=False(zoomed:Chrome_WidgetWin_1 quns=5)  cov=True(covered Chrome_WidgetWin_1 rect=-13,-13 2586x1530)
+2.9s  hidden=False streak=1  ...
+4.4s  hidden=True  streak=2  ...   ← 两拍后隐藏
+6.0s ~ 12.0s  hidden=True streak=3  cov=True   ← 永远回不来</pre>
+
+<h3>2）v3.6.3 安装版、全新配置实测</h3>
+<pre>setup exit 0 · 注册表 DisplayVersion = 3.6.3 · exe 14,868,771 字节
+6.5s  TkTopLevel visible=True  rect=320,6 640x51
+7.0s ~ 9.6s  一直 True（不再消失）
+fs.log：12-17 13:01:02  z -> bottom  被窗口盖住   ← 只置底，没有 hide</pre>
+
+<h3>3）开关复测（v3.6.3）</h3>
+<table>
+  <tr><th>场景</th><th>结果</th></tr>
+  <tr><td>点开设置面板 → 打开「全屏时隐藏」（此时有窗口压着胶囊顶）</td><td><code>fs_hide=True</code>，<code>hidden=False</code>，设置面板保持打开 ✅（v3.6.2 及以前：3 秒后连同面板一起藏没）</td></tr>
+  <tr><td>模拟全屏（<code>_fullscreen_probe → True</code>）</td><td>第 1 拍 streak=1 → 第 2 拍 streak=2 → <code>hide</code>（约 3 秒）✅</td></tr>
+  <tr><td>退出全屏（<code>fs → False</code>）</td><td>下一拍 <code>show</code>（约 1.5 秒）✅</td></tr>
+  <tr><td>全屏开关关着</td><td>只置底不隐藏 ✅</td></tr>
+</table>
+<pre>--- enter fullscreen ---
+ 5.5s  hidden=False streak=1
+ 7.0s  hidden=True  streak=2   ← 藏
+--- exit fullscreen ---
+13.5s  hidden=False streak=0   ← 回（下一拍）</pre>
+
+<h2>五、交付</h2>
+<div class="kv">
+  <div><span>代码</span><span><code>D:\LINDONG-EGGY\dynamic_island.py</code> · <code>APP_VERSION = "3.6.3"</code></span></div>
+  <div><span>提交</span><span>40d433b（v3.6.2）+ 5a5745d（v3.6.3）· 已推送 main</span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.3-Setup.exe · 16,716,226 字节 · 已静默装到 <code>D:\Apps\LingDong-EGGY</code></span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.6.3.exe · 14,868,771 字节</span></div>
+  <div><span>Release</span><span>v3.6.3 · github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.3</span></div>
+  <div><span>文档</span><span>README.md 已更新「全屏时隐藏」说明（默认关、只认真全屏、遮挡只置底）</span></div>
+  <div><span>本机状态</span><span>%LOCALAPPDATA%\LINDONG-EGGY 无 config.json → 走默认 fs_hide=False；测试进程已关闭</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：</b>启动后消失 —— 新配置默认开启 + 任意窗口算遮挡 + 恢复条件永远达不到，三处已改；开关打开后胶囊消失关不掉 —— 隐藏条件收紧为「只认真全屏」，普通窗口遮挡只置底。安装版实测通过并已发布会 v3.6.3。</div>
+
+<footer>2026-12-17 · 自动化流程生成</footer>
+</div>
+</body>
+</html>
