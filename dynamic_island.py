@@ -17,7 +17,7 @@ Python 3.9+ / Windows 10 及以上。
 
 交互：
     位置固定，不能拖动
-    右键        -> 设置菜单（主题、刷新频率、图片轮换、开机自启、全屏/遮挡隐藏、
+    右键        -> 设置菜单（主题、刷新频率、图片轮换、开机自启、全屏时隐藏、
                    打开任务管理器、下一张图片、收起为图标、退出）
     右侧齿轮    -> 单击同样打开设置菜单（快捷入口）
 """
@@ -42,7 +42,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.6.2"
+APP_VERSION = "3.6.3"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -7726,7 +7726,7 @@ class SettingsPanel:
                       int(self.app._photo_interval), "photo_gap")
 
         self._switch_row(S(386), "开机自启动", self.app._autostart_enabled(), "auto")
-        self._switch_row(S(422), "全屏/遮挡时隐藏", self.app._fs_hide, "fs")
+        self._switch_row(S(422), "全屏时隐藏", self.app._fs_hide, "fs")
 
         # 显示项：六列各自开关，3×2 排开（实心点=显示，空心点=隐藏）
         c.create_text(pad, S(456), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
@@ -9094,7 +9094,7 @@ class IslandApp:
         m.add_checkbutton(label="开机自启动", variable=self._auto_var,
                           command=self._toggle_autostart)
         self._fs_var = tk.BooleanVar(value=self._fs_hide)
-        m.add_checkbutton(label="全屏/遮挡时隐藏", variable=self._fs_var,
+        m.add_checkbutton(label="全屏时隐藏", variable=self._fs_var,
                           command=self._set_fs_hide)
 
         self._photo_var = tk.BooleanVar(value=self._photo_on)
@@ -9274,19 +9274,20 @@ class IslandApp:
             covered = fs or cov
             detail = fdet if fs else cdet
             prev = self._fs_streak
-            if covered:
+            # 「隐藏」只认真全屏（F11 / 全屏视频 / 游戏 / 无边框全屏窗口，或系统
+            # 报告的 fullscreen）；普通窗口（包括最大化浏览器、聊天窗口）压在岛顶
+            # 只置底，不再隐藏 —— 以前一开「全屏时隐藏」开关，桌上随便一个窗口都算
+            # 遮挡，3 秒后岛连同设置面板一起消失，开关再也没处去关。
+            if fs:
                 self._fs_streak = min(3, self._fs_streak + 1)
             else:
-                self._fs_streak = max(-3, self._fs_streak - 1)
+                self._fs_streak = 0      # 不是全屏就清零，下次进全屏连续两拍（约 3 秒）就藏
             if self._fs_streak != prev:
                 self._fs_trace("streak=%+d %s%s" % (self._fs_streak, detail,
                                                    "" if self._fs_hide else " [switch off]"))
             # 隐藏要连续两拍（约 3 秒）确认，免得切窗口那一下闪一下就藏；
-            # 松开一拍就回来（约 1.5 秒）—— 之前拿递减计数（3→-1 要 4 拍 ≈ 6 秒）
-            # 当恢复门槛，窗口早没了胶囊还得愣半天，这里直接看这一拍还盖不盖着
-            # 注意要带 covered：计数从 3 往回退的第一拍 streak 还是 2，
-            # 不带 covered 的话这一拍会被上面的 if 吃掉，白白晚一拍才回来
-            if self._fs_hide and covered and self._fs_streak >= 2:
+            # 退出全屏后下一拍（约 1.5 秒）就回来
+            if self._fs_hide and fs and self._fs_streak >= 2:
                 if not self._hidden_for_fullscreen:
                     self._hidden_for_fullscreen = True
                     # 面板还开着就一起收掉，不然只剩一个孤零零的小窗
@@ -9300,12 +9301,12 @@ class IslandApp:
                     self.root.withdraw()
                     if self.gtop is not None:
                         self.gtop.withdraw()
-            elif self._hidden_for_fullscreen and (not covered or not self._fs_hide):
+            elif self._hidden_for_fullscreen and (not fs or not self._fs_hide):
                 self._fs_trace("show " + detail)
                 self._show_island()
-            # 开关关着也不悬在别人窗口上面：被盖住就退到最底层，桌面露出来再回到最上层
+            # 有窗口压在岛顶就退到最底层，头顶露出来再回到最上层（开关开关都一样）
             if not self._hidden_for_fullscreen:
-                self._apply_z(True if self._fs_hide else (not covered))
+                self._apply_z(not covered)
                 self._glass_reassert()
         finally:
             self.root.after(1500, self._fullscreen_tick)
