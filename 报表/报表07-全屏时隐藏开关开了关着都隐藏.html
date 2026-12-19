@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 07 · 「全屏时隐藏」开了关着都隐藏 —— 置底路径不分开关</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  .warn { background:#fff7e8; border:1px solid #f3d9a4; border-radius:10px; padding:14px 18px; font-size:14px; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  pre { background:#0f1620; color:#cfe3ff; border-radius:8px; padding:14px 16px; font-size:12.5px;
+        overflow:auto; line-height:1.6; font-family:"Cascadia Mono",Consolas,monospace; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; margin-right:6px; }
+  .tag.fix { background:#eaf6ee; color:#1f9254; border:1px solid #bfe3cb; }
+  .tag.bug { background:#fdeeee; color:#c0392b; border:1px solid #f3c6c6; }
+  .tag.old { background:#eef2f8; color:#1c3f7c; border:1px solid #cdd9ea; }
+  .matrix td { text-align:center; }
+  .matrix td:first-child { text-align:left; }
+  .no { color:#c0392b; font-weight:600; }
+  .yes { color:#1f9254; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 07 · 「全屏时隐藏」开了关着都隐藏 —— 置底路径不分开关</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.5</b> · 2026-12-19</div>
+</header>
+
+<h2>一、现象（用户澄清 + 日志坐实）</h2>
+<ul>
+  <li><span class="tag bug">bug</span>v3.6.4 交付后用户反馈「<b>未修复</b>」，并澄清：<b>「开关不是点不动，而是不管是在开启状态下还是未开启状态下都执行了全屏时隐藏」</b>。</li>
+  <li>也就是说 v3.6.4 的开关本身能点、能切、会写 <code>config.json</code>（<code>switch -&gt; on/off</code> 日志都有），但<b>开关的状态对「全屏时藏不藏」没有任何影响</b>。</li>
+  <li>翻用户本机 <code>%LOCALAPPDATA%\LINDONG-EGGY\fs.log</code>（12-18 ~ 12-19，开关一直是关的，行尾全是 <code>[switch off]</code>）：</li>
+</ul>
+<pre>12-18 20:46:55  streak=+1 quns=2 [switch off]
+12-18 20:46:57  streak=+2 quns=2 [switch off]
+12-18 20:46:58  streak=+3 quns=2 [switch off]
+12-18 20:47:01  streak=+0 covered Chrome_WidgetWin_1 rect=0,0 2560x1504 [switch off]
+12-18 20:47:28  z -&gt; top  屏幕顶部空着
+12-18 20:47:39  z -&gt; bottom  被窗口盖住            ← 开关关着，照样沉到全屏 Chrome 后面
+12-19 13:44:15  streak=+1 quns=2 [switch off]
+12-19 13:44:16  streak=+2 quns=2 [switch off]
+12-19 13:44:18  streak=+3 quns=2 [switch off]
+12-19 13:44:25  streak=+0 covered Chrome_WidgetWin_1 rect=2,2 2560x1504 [switch off]
+...</pre>
+<p>全屏视频/F11 全屏（系统 QUNS 状态 <code>quns=2</code>）时，开关关着没有任何 <code>hide</code> 行，但岛被<b>沉到了最底层</b>——全屏窗口盖满整屏，沉底就等于看不见，用户看到的就是「未开启也执行了全屏时隐藏」。</p>
+
+<h2>二、根因：v3.6.3 把「被压住就置底」改成不分开关</h2>
+<p><code>_fullscreen_tick()</code> 每 1.5 秒跑一拍，末尾的 z 序处理在 v3.6.2 和 v3.6.3 之间被改了：</p>
+<table>
+  <tr><th style="width:16%">版本</th><th>代码</th><th style="width:36%">含义</th></tr>
+  <tr><td><span class="tag old">v3.6.2</span></td><td><code>self._apply_z(True if self._fs_hide else (not covered))</code></td><td>开关<b>开着</b> → 一直置顶（只由 hide 分支决定藏不藏）；开关<b>关着</b> → 被盖住就置底</td></tr>
+  <tr><td><span class="tag bug">v3.6.3</span></td><td><code>self._apply_z(not covered)</code></td><td>不管开关，只要 <code>covered = fs or cov</code> 就置底</td></tr>
+</table>
+<p><code>_apply_z(False)</code> 做两件事：<code>root.wm_attributes("-topmost", False)</code> + <code>SetWindowPos(hwnd, HWND_BOTTOM, …)</code>，玻璃层 <code>gtop</code> 也一样取消置顶、压到最底。于是：</p>
+<table class="matrix">
+  <tr><th>场景</th><th>开关 = 关</th><th>开关 = 开</th></tr>
+  <tr><td>F11 / 全屏视频（真全屏）</td><td>不 withdraw，但 <code>covered=True</code> → <span class="no">置底 → 被全屏窗口盖住看不见 ✗</span></td><td>前两拍（约 3 秒）<span class="no">先置底看不见</span>，streak≥2 后才 withdraw 隐藏</td></tr>
+  <tr><td>普通最大化窗口压在岛顶（非全屏）</td><td><span class="no">置底 → 藏在窗口后面 ✗</span></td><td><span class="no">置底 → 藏在窗口后面 ✗</span>（本来不该藏）</td></tr>
+  <tr><td>桌面顶部空着</td><td>置顶 ✓</td><td>置顶 ✓</td></tr>
+</table>
+<p>两种开关状态下真全屏的结果都是「看不见」，开关完全失去区分度 —— 就是用户说的「不管开启还是未开启都执行了全屏时隐藏」。</p>
+<div class="warn"><b>关于上一版（v3.6.4）查到的淡入点击穿透：</b>那是另一个真实存在的毛病（面板弹出后约 0.6 秒内 <code>alpha</code> 很低，<code>WindowFromPoint</code> 会命中背后的窗口），修掉不亏；但它<b>不是</b>这次投诉的根因。v3.6.4 的日志已经证明点击能送到面板（<code>12-19 15:42:41 click close @677,49</code>）。</div>
+
+<h2>三、修复（v3.6.5）：开关是唯一的总闸，删掉「置底」路径</h2>
+<pre># IslandApp._fullscreen_tick（v3.6.5）
+if fs:
+    self._fs_streak = min(3, self._fs_streak + 1)
+else:
+    self._fs_streak = 0
+...
+if self._fs_hide and fs and self._fs_streak &gt;= 2:        # 开 + 真全屏连续两拍 → withdraw 隐藏
+    ... self.root.withdraw(); gtop.withdraw()
+elif self._hidden_for_fullscreen and (not fs or not self._fs_hide):
+    ... self._show_island()                            # 退出全屏 / 关掉开关 → 立刻回来
+# v3.6.5：没被全屏藏起来就一直置顶（不再 _apply_z(not covered)）
+if not self._hidden_for_fullscreen:
+    self._apply_z(True)
+    self._glass_reassert()</pre>
+<ul>
+  <li><b>开关关着</b>：<code>_fs_hide</code> 为 False → 永不 withdraw，也永不置底 → <b>永远置顶</b>，全屏窗口、最大化窗口都盖不住它。</li>
+  <li><b>开关开着</b>：平时同样置顶；只有真全屏（<code>_fullscreen_probe</code> 的 QUNS 状态 / ≥95% 无边框全屏窗口判定）连续两拍（约 3 秒）确认后 <code>withdraw</code> 隐藏，退出全屏下一拍（约 1.5 秒）回来。</li>
+  <li><code>set_fs_hide(False)</code>：若正隐藏中立即 <code>_show_island()</code>；否则也立刻 <code>_apply_z(True)</code> + <code>_glass_reassert()</code>，不等下一拍。</li>
+  <li><code>_covered_by_window()</code> 只留作日志说明（<code>cdet</code>），不再影响显示/隐藏；<code>_apply_z</code> 的日志文案改为 <code>z -&gt; top 置顶保持可见</code> / <code>z -&gt; bottom 被压到最底层</code>。</li>
+</ul>
+
+<h2>四、验证</h2>
+<h3>1）逻辑验证（v365_verify.py：mock <code>_fullscreen_probe</code> / <code>_covered_by_window</code>，手动逐拍调 <code>_fullscreen_tick</code>，检查 Tk state、<code>_hidden_for_fullscreen</code> 与窗口 <code>WS_EX_TOPMOST</code> 位）</h3>
+<pre>APP_VERSION = 3.6.5
+A0 off, 初始                hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=0
+A1 off, 全屏第1拍           hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=1
+A2 off, 全屏第2拍           hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=2
+A3 off, 全屏第3拍           hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=3
+A4 off, 全屏第4拍           hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=3
+A5 off, 人为置底后          hidden=False state=normal    z_bottom=True  topmost=False fs_hide=False streak=3
+A6 off, 置底后跑一拍        hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=3
+B1 on, 全屏第1拍(应还没藏)  hidden=False state=normal    z_bottom=False topmost=True  fs_hide=True  streak=1
+B2 on, 全屏第2拍(应藏)      hidden=True  state=withdrawn z_bottom=False topmost=True  fs_hide=True  streak=2
+B3 on, 全屏第3拍(保持藏)    hidden=True  state=withdrawn z_bottom=False topmost=True  fs_hide=True  streak=3
+B4 on, 退出全屏第1拍(应回)  hidden=False state=normal    z_bottom=False topmost=True  fs_hide=True  streak=0
+C  on, 普通窗口压住4拍      hidden=False state=normal    z_bottom=False topmost=True  fs_hide=True  streak=0
+D0 on, 已藏                 hidden=True  state=withdrawn z_bottom=False topmost=True  fs_hide=True  streak=2
+D1 点开关关掉后             hidden=False state=normal    z_bottom=False topmost=True  fs_hide=False streak=0
+ALL PASS</pre>
+<p>要点：A 组（关）全屏 4 拍始终 <code>normal</code> + 置顶；A5/A6 证明即使被人为置底，关着时下一拍也会拉回最上层；B 组（开）两拍才藏、退出全屏即回；C 组开着但普通窗口压住不藏不置底；D 组隐藏中点开关关掉立刻放出并置顶。</p>
+
+<h3>2）安装版 v3.6.5</h3>
+<pre>PyInstaller 灵动岛.spec → dist\灵动岛.exe 14,867,110 字节（15:49:03）
+ISCC → LingDong-EGGY-v3.6.5-Setup.exe 16,715,212 字节（15:49:12）
+Setup /VERYSILENT … exit 0 · 注册表 DisplayVersion = 3.6.5 · D:\Apps\LingDong-EGGY\灵动岛.exe 14,867,110 字节
+启动后：进程 Responding=True；config.json = {"fs_hide": false}
+EnumWindows：主窗口 TkTopLevel 可见，ExStyle 0x80088 → WS_EX_TOPMOST = True</pre>
+
+<h2>五、局限（如实记录）</h2>
+<ul>
+  <li>验证用的是 mock 的「全屏/被盖住」探测结果，没有真的去开 F11 全屏视频实测（会占用用户屏幕）；真全屏判定本身（<code>_fullscreen_probe</code>：QUNS 状态 + ≥95% 覆盖 + 排除最大化/cloaked/shell）自 v3.6.3 起未改，用户日志里 <code>streak=+1 quns=2</code> 证明它在真机上能识别。</li>
+  <li>测试脚本曾把 <code>config.json</code> 写回 <code>true</code>，已恢复为 <code>{"fs_hide": false}</code>（与用户录屏时开关灰色一致），并清掉了验证脚本写进 <code>fs.log</code> 的 <code>fake quns=2</code> 测试行；用户自己的历史日志保留。</li>
+</ul>
+
+<h2>六、交付</h2>
+<div class="kv">
+  <div><span>代码</span><span><code>D:\LINDONG-EGGY\dynamic_island.py</code> · <code>APP_VERSION = "3.6.5"</code> · commit <code>440eeb3</code></span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.5-Setup.exe · 16,715,212 字节 · 已静默装到 <code>D:\Apps\LingDong-EGGY</code>（已启动）</span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.6.5.exe · 14,867,110 字节</span></div>
+  <div><span>文档</span><span>README.md 版本号 3.6.5 + FAQ 追加 v3.6.5 说明；安装包 LingDong-EGGY.iss AppVer 3.6.5</span></div>
+  <div><span>Release</span><span>github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.5</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：</b>不是开关点不动，而是 v3.6.3 把「有窗口压在岛顶就置底（HWND_BOTTOM）」改成了不分开关都执行 —— 全屏窗口一盖，岛沉到它后面看不见，开和关看着都是「全屏时隐藏」。v3.6.5 删掉置底路径：<b>关 = 永远置顶、不隐藏也不让位；开 = 平时置顶，只有真全屏连续两拍确认后才隐藏</b>。</div>
+
+<footer>2026-12-19 · 自动化流程生成</footer>
+</div>
+</body>
+</html>
