@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 08 · 「全屏/遮挡时隐藏」被窗口盖住 / 最大化也藏（v3.6.6）</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  .warn { background:#fff7e8; border:1px solid #f3d9a4; border-radius:10px; padding:14px 18px; font-size:14px; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  pre { background:#0f1620; color:#cfe3ff; border-radius:8px; padding:14px 16px; font-size:12.5px;
+        overflow:auto; line-height:1.6; font-family:"Cascadia Mono",Consolas,monospace; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; margin-right:6px; }
+  .tag.fix { background:#eaf6ee; color:#1f9254; border:1px solid #bfe3cb; }
+  .tag.bug { background:#fdeeee; color:#c0392b; border:1px solid #f3c6c6; }
+  .tag.old { background:#eef2f8; color:#1c3f7c; border:1px solid #cdd9ea; }
+  .matrix td { text-align:center; }
+  .matrix td:first-child { text-align:left; }
+  .no { color:#c0392b; font-weight:600; }
+  .yes { color:#1f9254; font-weight:600; }
+  .quote { background:#fff; border-left:4px solid var(--accent); padding:10px 16px; margin:12px 0; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 08 · 「全屏/遮挡时隐藏」被窗口盖住 / 最大化也藏（v3.6.6）</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.6.6</b> · 2026-12-19</div>
+</header>
+
+<h2>一、现象：v3.6.5 之后开关「怎么弄都没反应，一直都在最上面」</h2>
+<ul>
+  <li><span class="tag bug">bug</span>v3.6.5 交付后用户反馈：<b>「现在开关根本不起作用了，不管开着还是关着，都一直在上面。」</b></li>
+  <li>开关本身是好的：用户本机 <code>fs.log</code> 里 16:22 的点击全都有记录 —— <code>click fs @610,786</code>、<code>switch -&gt; on / off / on</code>（三次切换、<code>config.json</code> 正常写入）。</li>
+  <li>16:22:47–50 出现过 <code>streak=+1..+3 quns=7</code> 和 <code>hide quns=7</code>（恰逢系统关机时的真全屏状态）—— 说明 v3.6.5 <b>只在「真全屏」时才隐藏</b>。</li>
+  <li>而日常用时用户只是把窗口<b>最大化</b>（Chrome / Photoshop）。v3.6.5 的检测把「最大化的普通窗口」明确排除在真全屏之外，于是永远走「置顶保持可见」→ 开关开着也不藏、关着也不藏，看起来就是<b>开关完全不起作用</b>。</li>
+</ul>
+
+<h2>二、根因：v3.6.5 的「真全屏」定义和用户要的不是一回事</h2>
+<p>连续三轮的问题其实都出在<b>「开关开着时，什么算该藏」</b>没对齐：</p>
+<table>
+  <tr><th style="width:12%">版本</th><th>开关开着时的行为</th><th style="width:30%">用户的反馈</th></tr>
+  <tr><td><span class="tag old">v3.6.2</span></td><td>被任何窗口盖住连续两拍 → <code>withdraw</code> 隐藏（连面板一起收）</td><td>开完开关面板连岛一起消失、没处关</td></tr>
+  <tr><td><span class="tag old">v3.6.3</span></td><td>只有真全屏才 <code>withdraw</code>；但置底不分开关都执行</td><td>「未开启时也执行了」</td></tr>
+  <tr><td><span class="tag old">v3.6.4</span></td><td>同 v3.6.3，去掉面板淡入、加点击日志</td><td>「不管开着还是关着都执行了全屏时隐藏」</td></tr>
+  <tr><td><span class="tag bug">v3.6.5</span></td><td>删掉置底；<b>只有真全屏（F11 / 全屏视频 / 独占游戏，≥95% 无边框）才藏</b>，最大化窗口一律置顶</td><td>「开关根本不起作用了，一直都在上面」</td></tr>
+</table>
+<p>v3.6.5 把「置底」这条误伤路径删掉是对的，但顺带把开着时的隐藏范围收窄成了「只有真全屏」—— 用户测试的方式只是<b>把窗口最大化</b>，到不了 <code>quns</code> 真全屏状态，所以开关开着也从不触发。</p>
+
+<h3>期望语义澄清（问答确认）</h3>
+<div class="quote">
+  <b>Q：</b>「全屏时隐藏」你平时是怎么测的？<br>
+  <b>A：</b>只是窗口最大化。<br><br>
+  <b>Q：</b>开关开着时，窗口最大化盖住岛顶，你希望岛怎么样？<br>
+  <b>A：</b>被窗口盖住 / 最大化也藏。
+</div>
+<p>也就是回到 v3.5 的「<b>全屏/遮挡时隐藏</b>」语义：<b>被任何窗口压住岛顶（含最大化）或真全屏 → 藏；关着 → 永远置顶。</b></p>
+
+<h2>三、修复（v3.6.6）：开关是唯一总闸，covered = 真全屏 或 被窗口压住岛顶</h2>
+<pre># IslandApp._fullscreen_tick（v3.6.6）
+fs, fdet = self._fullscreen_probe()          # 真全屏（F11 / 全屏视频 / 游戏）
+cov, cdet = self._covered_by_window()        # 被别的顶层窗口压住岛顶（含最大化）
+covered = fs or cov
+detail = fdet if fs else cdet
+panel_open = self._settings is not None      # 设置面板开着 → 不算遮挡
+let_way = covered and not panel_open
+if let_way:
+    self._fs_streak = min(3, self._fs_streak + 1)   # 不看开关也计数，日志带 [switch off]
+else:
+    self._fs_streak = 0
+if self._fs_hide and let_way and self._fs_streak &gt;= 2:   # 开 + 连续两拍 → withdraw 隐藏
+    ... self._fs_trace("hide " + detail); self.root.withdraw(); gtop.withdraw()
+elif self._hidden_for_fullscreen and (not let_way or not self._fs_hide):
+    ... self._show_island()                              # 让开 / 退全屏 / 关开关 → 立刻回来
+if not self._hidden_for_fullscreen:
+    self._apply_z(True); self._glass_reassert()          # 没藏就一直置顶，不再有置底</pre>
+<table class="matrix">
+  <tr><th>场景（v3.6.6）</th><th>开关 = 关</th><th>开关 = 开</th></tr>
+  <tr><td>任何窗口（含最大化）压住岛顶 ≥6% 面积</td><td><span class="yes">永远置顶，不藏 ✓</span></td><td>连续两拍（约 3 秒）确认后 <span class="yes">withdraw 隐藏 ✓</span>；窗口让开下一拍（约 1.5 秒）回来</td></tr>
+  <tr><td>真全屏（F11 / 全屏视频 / 游戏）</td><td><span class="yes">永远置顶，不藏 ✓</span></td><td><span class="yes">连续两拍后 withdraw 隐藏 ✓</span>；退出全屏下一拍回来</td></tr>
+  <tr><td>桌面顶部空着</td><td>置顶 ✓</td><td>置顶 ✓</td></tr>
+  <tr><td>设置面板开着（不管背后压着什么）</td><td>置顶 ✓</td><td><span class="yes">不藏、streak 清 0 ✓</span>（面板是关开关的唯一入口，防止 v3.6.2 老毛病）</td></tr>
+  <tr><td>隐藏中点开关关掉</td><td colspan="2"><span class="yes">立刻放出 + 置顶 ✓</span></td></tr>
+</table>
+<ul>
+  <li><b>文案</b>：设置面板与右键菜单改回「<b>全屏/遮挡时隐藏</b>」（v3.6.3 起叫「全屏时隐藏」）。</li>
+  <li><b>日志</b>：<code>streak=+N &lt;detail&gt;</code> 每拍都会算（开关关着计数带 <code>[switch off]</code> 后缀，方便区分「没检测到」和「开关关着」）；<code>hide &lt;detail&gt;</code> / <code>show &lt;detail&gt;</code> 记录隐藏与恢复的依据（<code>quns=N</code> 或 <code>covered &lt;类名&gt; rect=…</code>）。</li>
+  <li><code>_covered_by_window()</code> 逻辑未动：EnumWindows 按 z 序扫，跳过自家进程 / shell 壳类 / cloaked / 最小化窗口，与岛矩形重叠 ≥6% 视为被盖住。</li>
+</ul>
+
+<h2>四、验证</h2>
+<h3>1）逻辑验证（<code>v366_verify.py</code>：mock <code>_fullscreen_probe</code> / <code>_covered_by_window</code>，手动逐拍调 <code>_fullscreen_tick</code>，检查 Tk state、<code>_hidden_for_fullscreen</code>、<code>WS_EX_TOPMOST</code> 位、<code>_fs_streak</code>）</h3>
+<table>
+  <tr><th style="width:8%">组</th><th>输入</th><th>断言</th></tr>
+  <tr><td>A</td><td>开关关 + 被窗口盖住 4 拍</td><td>始终 <code>normal</code>、topmost=True、从不隐藏 <span class="yes">PASS</span></td></tr>
+  <tr><td>B</td><td>开关开 + 被窗口盖住</td><td>第 1 拍不藏 → 第 2 拍 <code>withdrawn</code> → 第 3 拍保持 → 让开第 1 拍回 <code>normal</code> + topmost <span class="yes">PASS</span></td></tr>
+  <tr><td>C</td><td>开关开 + 面板开着 + 被盖住 3 拍 → 关面板 → 让开</td><td>面板开着 3 拍不藏且 streak=0；关面板第 1 拍不藏、第 2 拍藏；让开回 <span class="yes">PASS</span></td></tr>
+  <tr><td>D</td><td>开关开 + 真全屏（<code>fake quns=2</code>）→ 退出</td><td>第 2 拍藏，退出第 1 拍回 + topmost <span class="yes">PASS</span></td></tr>
+  <tr><td>E</td><td>被盖住已隐藏 → <code>set_fs_hide(False)</code></td><td>立刻 <code>normal</code> + topmost <span class="yes">PASS</span></td></tr>
+</table>
+<pre>APP_VERSION = 3.6.6
+...
+ALL PASS</pre>
+
+<h3>2）安装版 v3.6.6 真机启动</h3>
+<pre>PyInstaller 灵动岛.spec → dist\灵动岛.exe → LingDong-EGGY-v3.6.6.exe 14,866,852 字节（18:20:11）
+ISCC → LingDong-EGGY-v3.6.6-Setup.exe 16,715,321 字节（18:20:15）
+Setup /VERYSILENT … exit 0 · 注册表 DisplayVersion = 3.6.6 · D:\Apps\LingDong-EGGY\灵动岛.exe 版本 3.6.6
+启动（18:20:28）· 进程 Responding=True · config.json = {"fs_hide": true}（用户 16:22 自己打开的）</pre>
+<p>启动后约 10 秒 <code>fs.log</code> 新增的真实记录（桌面上 Photoshop 窗口盖住了岛顶，开关是开的）：</p>
+<pre>12-19 18:20:38  streak=+1 covered Photoshop rect=-13,-13 2586x1530
+12-19 18:20:40  streak=+2 covered Photoshop rect=-13,-13 2586x1530
+12-19 18:20:40  hide covered Photoshop rect=-13,-13 2586x1530
+12-19 18:20:41  streak=+3 covered Photoshop rect=-13,-13 2586x1530</pre>
+<p>这正是用户要的新语义：<b>开关开着 + 被窗口（最大化 / 无边框覆盖屏）压住岛顶 → 连续两拍确认后藏起来</b>；把窗口最小化或移开，下一拍（约 1.5 秒）就会 <code>show</code> 回来；关掉开关则永远置顶不再藏。</p>
+
+<h2>五、局限与使用提醒</h2>
+<ul>
+  <li>验证用 mock 驱动逐拍逻辑，没在本机做真实鼠标点击开关的 UI 实测（本机合成点击送不进 Tk）；但开关点击链路在 v3.6.4/v3.6.5 的 <code>fs.log</code> 里已被证明正常，本轮未改动点击与 <code>set_fs_hide</code> 的写配置路径。</li>
+  <li><b>当前开关是开着的</b>（<code>{"fs_hide": true}</code>）。在开着时，任何与岛矩形重叠 ≥6% 的顶层窗口都会让岛在约 3 秒后藏起来 —— 这是本次确认的期望语义，但桌面上常有窗口压着岛顶时，岛也会经常消失；<b>想让它一直钉在最上面，把「全屏/遮挡时隐藏」开关关掉即可</b>。</li>
+  <li>设置面板开着时不算遮挡、不隐藏（<code>let_way = covered and not panel_open</code>），关掉面板后重新数两拍（约 3 秒）才藏 —— 这是为了避免 v3.6.2「开完开关面板连岛一起消失、没处关」的老毛病，已写进 README。</li>
+  <li>测试脚本产生的 <code>fake</code> / 18:15 行已从 <code>fs.log</code> 清掉，只保留用户真实日志与本次安装版启动后的真实记录。</li>
+</ul>
+
+<h2>六、交付</h2>
+<div class="kv">
+  <div><span>代码</span><span><code>D:\LINDONG-EGGY\dynamic_island.py</code> · <code>APP_VERSION = "3.6.6"</code> · commit <code>d539d68</code></span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.6.6-Setup.exe · 16,715,321 字节 · 已静默装到 <code>D:\Apps\LingDong-EGGY</code>（已启动，运行中）</span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.6.6.exe · 14,866,852 字节</span></div>
+  <div><span>文档</span><span>README.md 版本号 3.6.6 + FAQ 重写为 v3.6.6 语义；安装包 LingDong-EGGY.iss AppVer 3.6.6</span></div>
+  <div><span>Release</span><span>github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.6.6（id 488990863，两个附件已上传）</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：</b>v3.6.5 把「开着时该藏什么」收窄成了只有真全屏，用户用「窗口最大化」测自然永远不触发。v3.6.6 按确认的语义改为：<b>开关关 = 永远置顶；开关开 = 被任何窗口压住岛顶（含最大化）或真全屏，连续两拍确认后 withdraw 隐藏，让开约 1.5 秒回来；设置面板开着时不藏。</b>文案改回「全屏/遮挡时隐藏」。真机启动已按新语义在 Photoshop 窗口压住岛顶时成功隐藏。</div>
+
+<footer>2026-12-19 · 自动化流程生成</footer>
+</div>
+</body>
+</html>
