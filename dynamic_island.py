@@ -42,7 +42,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.6.4"
+APP_VERSION = "3.6.5"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -9258,6 +9258,10 @@ class IslandApp:
             self._fs_streak = 0
             if self._hidden_for_fullscreen:
                 self._show_island()
+            else:
+                # v3.6.5：关掉开关立刻回到最上层（哪怕之前被旧逻辑置底过），不等下一拍
+                self._apply_z(True)
+                self._glass_reassert()
 
     def _set_fs_hide(self):
         self.set_fs_hide(bool(self._fs_var.get()))
@@ -9265,15 +9269,18 @@ class IslandApp:
     def _fullscreen_tick(self):
         try:
             fs, fdet = self._fullscreen_probe()
-            cov, cdet = self._covered_by_window()
-            # 「被盖住」= 真全屏，或者岛顶那块区域被别的窗口压着
-            covered = fs or cov
+            _cov, cdet = self._covered_by_window()
+            # cdet 只在日志里说明「不是全屏时，是谁压在岛顶」，不再影响显示/隐藏
             detail = fdet if fs else cdet
             prev = self._fs_streak
-            # 「隐藏」只认真全屏（F11 / 全屏视频 / 游戏 / 无边框全屏窗口，或系统
-            # 报告的 fullscreen）；普通窗口（包括最大化浏览器、聊天窗口）压在岛顶
-            # 只置底，不再隐藏 —— 以前一开「全屏时隐藏」开关，桌上随便一个窗口都算
-            # 遮挡，3 秒后岛连同设置面板一起消失，开关再也没处去关。
+            # v3.6.5：开关是唯一的总闸。
+            #   关着 -> 什么都不做：不隐藏，也不置底（永远置顶，全屏窗口也盖不住它）
+            #   开着 -> 只有真全屏（F11 / 全屏视频 / 游戏 / 无边框全屏窗口，或系统
+            #           报告的 fullscreen）连续两拍（约 3 秒）确认后隐藏，退出全屏
+            #           下一拍（约 1.5 秒）回来；平时同样置顶
+            # 以前「有窗口压住就置底」不管开关都执行：全屏窗口一盖过来，岛就沉到它
+            # 后面看不见 —— 开关开着（确认前那几拍）和关着看着都是「全屏时隐藏」，
+            # 开关等于没用。v3.6.5 起置底这条路径彻底去掉。
             if fs:
                 self._fs_streak = min(3, self._fs_streak + 1)
             else:
@@ -9300,9 +9307,10 @@ class IslandApp:
             elif self._hidden_for_fullscreen and (not fs or not self._fs_hide):
                 self._fs_trace("show " + detail)
                 self._show_island()
-            # 有窗口压在岛顶就退到最底层，头顶露出来再回到最上层（开关开关都一样）
+            # 没被全屏藏起来就一直置顶（开关开着关着都一样）：不再因为「有窗口压在
+            # 岛顶」就退到最底层，那样全屏窗口/最大化窗口一盖住岛就看不见了
             if not self._hidden_for_fullscreen:
-                self._apply_z(not covered)
+                self._apply_z(True)
                 self._glass_reassert()
         finally:
             self.root.after(1500, self._fullscreen_tick)
@@ -9342,7 +9350,7 @@ class IslandApp:
                         user32.SetWindowPos(gh, ctypes.c_void_p(1), 0, 0, 0, 0,
                                             0x0001 | 0x0002 | 0x0010)
             self._fs_trace("z -> %s  %s" % ("top" if on_top else "bottom",
-                                            "屏幕顶部空着" if on_top else "被窗口盖住"))
+                                            "置顶保持可见" if on_top else "被压到最底层"))
         except Exception:
             pass
 
