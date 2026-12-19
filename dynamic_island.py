@@ -8,9 +8,12 @@ Python 3.9+ / Windows 10 及以上。
 全部直接显示在条内，每项左侧一个小圆环显示占用比例（网络那环画的是实时吞吐），
 不展开、不收起。
 
-左键点岛身（齿轮以外）弹出「快捷操控」面板：音量滑块（带静音）、亮度滑块、
-蓝牙开关、Wi-Fi 开关；哪几项显示可在 设置面板 →「操控显示」或 右键菜单 →
-「操控显示」里随便增减（只留蓝牙一项也行），存进配置的 "controls"。
+条内除了硬件指标，还可以直接显示「快捷操控」项（v3.7.1）：音量、屏幕亮度、
+蓝牙、Wi-Fi 像硬件监控项一样各占一列（左侧圆环 + 名称 + 数值/状态），
+左键点一下该列就能改：音量/亮度每次 +10%（音量在静音时点一下先取消静音，
+满 100% 再点回 0%/5%），蓝牙/Wi-Fi 点一下开/关；滚轮停在音量/亮度列上可 ±5%。
+哪几项显示可在 设置面板 →「操控显示」或 右键菜单 →「操控显示」里随便增减
+（只留蓝牙一项也行），存进配置的 "controls"。
 
 两种底色：默认跟随主题渐变，也可以改成轮换播放
 `轮换图/` 里的图片（原图居中裁剪铺满，默认每 25 秒一张，
@@ -21,9 +24,9 @@ Python 3.9+ / Windows 10 及以上。
 
 交互：
     位置固定，不能拖动
-    左键点岛身 -> 快捷操控面板（音量 / 亮度滑块，蓝牙 / Wi-Fi 开关）
+    左键点岛上的操控列 -> 直接改：音量/亮度 +10%（滚轮 ±5%）、蓝牙/Wi-Fi 开关
     右键        -> 设置菜单（主题、刷新频率、图片轮换、开机自启、全屏/遮挡时隐藏、
-                   操控显示、快捷操控面板、打开任务管理器、下一张图片、收起为图标、退出）
+                   操控显示、打开任务管理器、下一张图片、收起为图标、退出）
     右侧齿轮    -> 单击同样打开设置菜单（快捷入口）
 """
 
@@ -49,7 +52,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.7.0"
+APP_VERSION = "3.7.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -77,7 +80,8 @@ THEMES = {
         "TRACK": "#2B3547", "TEXT": "#EDF1F7", "MUTED": "#78849A",
         "DIVIDER": "#222B38", "MENU_BG": "#161B24", "MENU_ACTIVE": "#2A3342",
         "ACC": {"cpu": "#4E9BFF", "mem": "#3FD6C4", "gpu": "#6FE39A",
-                "disk": "#FFB25C", "net": "#B98BFF", "bat": "#FF7E9E"},
+                "disk": "#FFB25C", "net": "#B98BFF", "bat": "#FF7E9E",
+                "vol": "#5AC8FA", "bri": "#FFD166", "bt": "#7C9BFF", "wifi": "#4CE0A0"},
         "COL_DOT_OK": "#4E9BFF", "COL_DOT_WARN": "#FFB25C", "COL_DOT_HOT": "#FF5D5D",
         "CARD_BG": "#141A24", "CARD_STROKE": "#2A3445",
         "ITEM_BG": "#242D3C", "ITEM_STROKE": "#303B4E",
@@ -92,7 +96,8 @@ THEMES = {
         "TRACK": "#F3D2DE", "TEXT": "#5B4551", "MUTED": "#A98C9B",
         "DIVIDER": "#F4DCE5", "MENU_BG": "#FFFFFF", "MENU_ACTIVE": "#FCE4EE",
         "ACC": {"cpu": "#F06A93", "mem": "#28B7AC", "gpu": "#5FBF63",
-                "disk": "#E39B2A", "net": "#8C6FE3", "bat": "#3F8AE6"},
+                "disk": "#E39B2A", "net": "#8C6FE3", "bat": "#3F8AE6",
+                "vol": "#2F9BE0", "bri": "#D98A1C", "bt": "#7B6AE0", "wifi": "#22A98C"},
         "COL_DOT_OK": "#FF8FB1", "COL_DOT_WARN": "#FFC44D", "COL_DOT_HOT": "#F2607A",
         "CARD_BG": "#FFFFFF", "CARD_STROKE": "#F0C8D8",
         "ITEM_BG": "#FDF0F5", "ITEM_STROKE": "#F2D2DF",
@@ -107,7 +112,8 @@ THEMES = {
         "TRACK": "#DDE6F1", "TEXT": "#2E3A4B", "MUTED": "#8A96A8",
         "DIVIDER": "#E6EDF5", "MENU_BG": "#FFFFFF", "MENU_ACTIVE": "#EEF4FB",
         "ACC": {"cpu": "#4E9BFF", "mem": "#2FBFB4", "gpu": "#5EC47A",
-                "disk": "#E8A13C", "net": "#8E7BEA", "bat": "#E86A87"},
+                "disk": "#E8A13C", "net": "#8E7BEA", "bat": "#E86A87",
+                "vol": "#1E9FE0", "bri": "#D98A1C", "bt": "#6B7FE8", "wifi": "#1FA98A"},
         "COL_DOT_OK": "#4E9BFF", "COL_DOT_WARN": "#E8A13C", "COL_DOT_HOT": "#E8556B",
         "CARD_BG": "#FFFFFF", "CARD_STROKE": "#D5E1EF",
         "ITEM_BG": "#F3F8FE", "ITEM_STROKE": "#DCE6F2",
@@ -122,7 +128,8 @@ THEMES = {
         "TRACK": "#D2EBE0", "TEXT": "#2C4A3E", "MUTED": "#7FA396",
         "DIVIDER": "#E0F1E9", "MENU_BG": "#FFFFFF", "MENU_ACTIVE": "#E6F7EF",
         "ACC": {"cpu": "#DC6280", "mem": "#17AE97", "gpu": "#4FB264",
-                "disk": "#DB9526", "net": "#7A6BD6", "bat": "#3285C8"},
+                "disk": "#DB9526", "net": "#7A6BD6", "bat": "#3285C8",
+                "vol": "#228FD6", "bri": "#C9821E", "bt": "#7563D8", "wifi": "#12A486"},
         "COL_DOT_OK": "#3FD6C4", "COL_DOT_WARN": "#F2B24F", "COL_DOT_HOT": "#F0605F",
         "CARD_BG": "#FFFFFF", "CARD_STROKE": "#BFE4D3",
         "ITEM_BG": "#EFFBF5", "ITEM_STROKE": "#CFEADD",
@@ -281,9 +288,9 @@ def _sanitize_cols(keys):
     return on or list(COLUMN_KEYS)
 
 
-# ---------------------------------------------------------------- 快捷操控（v3.7.0）
-# 左键点岛身（齿轮以外）弹出的「快捷操控」面板里有哪些行，由下面这份清单和配置
-# 里的 "controls" 决定：只留一项（比如只显示蓝牙）也行，设置面板 / 右键菜单里随时改。
+# ---------------------------------------------------------------- 快捷操控（v3.7.1：条内列）
+# 快捷操控项像硬件监控列一样直接显示在条内：有哪些项由下面这份清单和配置里的
+# "controls" 决定（只留一项比如只显示蓝牙也行），左键点该列就能直接改。
 ALL_CONTROLS = [
     ("vol", "音量"),
     ("bri", "亮度"),
@@ -291,8 +298,12 @@ ALL_CONTROLS = [
     ("wifi", "Wi-Fi"),
 ]
 CTRL_KEYS = [c[0] for c in ALL_CONTROLS]
+CTRL_WIDTH = {"vol": 68, "bri": 74, "bt": 60, "wifi": 68}   # 各操控列的逻辑宽度
 RADIO_KIND = {"bt": "Bluetooth", "wifi": "WiFi"}
-BRI_MIN = 5                 # 亮度滑块下限：WMI 设 0 会让部分笔记本屏幕黑掉，留 5% 保底
+BRI_MIN = 5                 # 亮度下限：WMI 设 0 会让部分笔记本屏幕黑掉，留 5% 保底
+VOL_STEP = 10               # 点一下音量的步进（百分比）
+BRI_STEP = 10               # 点一下亮度的步进（百分比）
+WHEEL_STEP = 5              # 滚轮一格调整的百分比
 
 
 def _sanitize_ctrls(keys):
@@ -7840,6 +7851,8 @@ class QuickCtl:
         self._bri_pending = None
         self._bri_thread = None
         self._refreshing = False
+        self._want_bri = False          # 刷新线程跑着时新加进来的请求，跑完接下一轮
+        self._want_radio = False
         self._worker = None
 
     # ---- Core Audio：音量 / 静音 ----
@@ -7937,27 +7950,38 @@ class QuickCtl:
         return w.talk(cmd, until, timeout)
 
     def start_refresh(self, want_bri=True, want_radio=True):
-        """面板打开时调：后台刷新亮度当前值与无线电状态；首次要等 PowerShell 冷启动（约 3 秒）"""
+        """在条内显示操控项 / 需要读数时调：后台刷新亮度当前值与无线电状态；首次要等 PowerShell 冷启动（约 3~4 秒）。
+        刷新线程正跑着时又把别的项打开（比如先只显示蓝牙、随后打开亮度），请求会排队到下一轮，不会丢。"""
         with self._lock:
-            if self._refreshing:
-                return
-            if want_bri and self.bri_state in ("idle", "error"):
+            need_bri = bool(want_bri) and self.bri_state in ("idle", "error")
+            need_radio = bool(want_radio) and self.radios_state in ("idle", "error")
+            if need_bri:
                 self.bri_state = "loading"
-            if want_radio and self.radios_state in ("idle", "error"):
+                self._want_bri = True
+            if need_radio:
                 self.radios_state = "loading"
+                self._want_radio = True
+            if self._refreshing or not (self._want_bri or self._want_radio):
+                return
             self._refreshing = True
-        threading.Thread(target=self._refresh_loop, args=(want_bri, want_radio),
-                         daemon=True).start()
+            wb, wr = self._want_bri, self._want_radio
+            self._want_bri = self._want_radio = False
+        threading.Thread(target=self._refresh_loop, args=(wb, wr), daemon=True).start()
 
     def _refresh_loop(self, want_bri, want_radio):
-        try:
-            if want_radio:
-                self._load_radios()
-            if want_bri:
-                self._load_brightness()
-        finally:
-            with self._lock:
-                self._refreshing = False
+        while True:
+            try:
+                if want_radio:
+                    self._load_radios()
+                if want_bri:
+                    self._load_brightness()
+            finally:
+                with self._lock:
+                    if not (self._want_bri or self._want_radio):
+                        self._refreshing = False
+                        return
+                    want_bri, want_radio = self._want_bri, self._want_radio
+                    self._want_bri = self._want_radio = False
 
     def _load_brightness(self):
         ok = False
@@ -8069,360 +8093,6 @@ class QuickCtl:
             self._worker = None
         if w is not None:
             w.stop()
-
-
-class QuickPanel:
-    """快捷操控面板：左键点岛身弹出（齿轮仍是设置面板）。
-    和设置面板一样画布自绘 + 自己做命中测试；行清单来自 app._ctrls_on，
-    音量 / 亮度是滑块（点哪跳哪、按住拖），蓝牙 / Wi-Fi 是整行可点的开关。"""
-
-    W_LOG = 384
-    H_TOP = 60
-    ROW_SLIDER = 58
-    ROW_SWITCH = 46
-    H_BOTTOM = 16
-
-    def __init__(self, app):
-        self.app = app
-        self.ctl = app.ctl
-        self.keys = list(app._ctrls_on)
-        self._imgs = []
-        self._hits = []
-        self.items = {}
-        self._drag = None
-        self._cursor = ""
-        self._alive = True
-        self._tick_job = None
-        S = app.S
-        self.w = S(self.W_LOG)
-        total = self.H_TOP + self.H_BOTTOM
-        for k in self.keys:
-            total += self.ROW_SLIDER if k in ("vol", "bri") else self.ROW_SWITCH
-        self.h = S(total)
-        self.top = tk.Toplevel(app.root)
-        self.top.overrideredirect(True)
-        self.top.configure(bg=KEY_COLOR)
-        try:
-            self.top.wm_attributes("-transparentcolor", KEY_COLOR)
-        except tk.TclError:
-            pass
-        self.top.wm_attributes("-topmost", True)
-        x = app.anchor_cx - self.w // 2
-        x = max(S(8), min(x, app.root.winfo_screenwidth() - self.w - S(8)))
-        y = app.anchor_y + app.h0 + S(9)
-        y = max(S(4), min(y, app.root.winfo_screenheight() - self.h - S(8)))
-        self.top.geometry(f"{self.w}x{self.h}+{x}+{y}")
-        fam = app.f_label.cget("family")
-        fs = app.fit
-        self.f_title = tkfont.Font(family=fam, size=max(9, int(round(11 * fs))), weight="bold")
-        self.f_row = tkfont.Font(family=fam, size=max(7, int(round(8 * fs))))
-        self.f_small = tkfont.Font(family=fam, size=max(6, int(round(7 * fs))))
-        self.canvas = tk.Canvas(self.top, bg=KEY_COLOR, highlightthickness=0, bd=0)
-        self.canvas.pack(fill="both", expand=True)
-        self._build()
-        self.canvas.bind("<ButtonPress-1>", self._on_press)
-        self.canvas.bind("<B1-Motion>", self._on_drag)
-        self.canvas.bind("<ButtonRelease-1>", self._on_release)
-        self.canvas.bind("<Motion>", self._on_motion)
-        self.top.bind("<Escape>", lambda _e: self.close())
-        self.top.lift()
-        try:
-            self.top.wm_attributes("-alpha", 1.0)
-        except tk.TclError:
-            pass
-        # 打开时：音量立刻读（3ms）；亮度/无线电交给后台（首次要等 PowerShell 冷启动）
-        try:
-            if "vol" in self.keys:
-                self.ctl.refresh_volume()
-            if any(k in self.keys for k in ("bri", "bt", "wifi")):
-                self.ctl.start_refresh(want_bri=("bri" in self.keys),
-                                       want_radio=("bt" in self.keys or "wifi" in self.keys))
-        except Exception:
-            pass
-        self._sync_all()
-        self._tick()
-
-    # ------------------------------------------------------------ 绘制
-    def _keep(self, img):
-        self._imgs.append(img)
-        return img
-
-    def _pill(self, bw, bh, fill, stroke=""):
-        P = SettingsPanel
-        return self._keep(make_round_image(self.app.root, bw, bh, bh / 2.0, fill,
-                                           stroke, P.CARD_BG, stroke_w=EDGE_W))
-
-    def _hit(self, x0, y0, x1, y1, kind, payload=None):
-        self._hits.append((x0, y0, x1, y1, kind, payload))
-
-    def _build(self):
-        c = self.canvas
-        c.delete("all")
-        self._imgs = []
-        self._hits = []
-        self.items = {}
-        S = self.app.S
-        P = SettingsPanel
-        w, pad = self.w, S(18)
-        c.create_image(0, 0, anchor="nw", image=self._keep(
-            make_round_image(self.app.root, w, self.h, S(16), P.CARD_BG,
-                             P.CARD_STROKE, KEY_COLOR, stroke_w=EDGE_W)))
-        c.create_text(pad, S(22), text="快捷操控", anchor="w", font=self.f_title, fill=TEXT)
-        cxx = w - pad - S(11)
-        c.create_image(cxx, S(22), image=self._keep(
-            make_round_image(self.app.root, S(22), S(22), S(11), P.ITEM_BG, "", P.CARD_BG)))
-        c.create_text(cxx, S(21), text="×", font=self.f_title, fill=MUTED)
-        self._hit(cxx - S(13), S(9), cxx + S(13), S(35), "close")
-        c.create_text(pad, S(43), text="拖动滑块调节 · 点开关切换", anchor="w",
-                      font=self.f_small, fill=MUTED)
-        labels = dict(ALL_CONTROLS)
-        y = S(self.H_TOP)
-        for key in self.keys:
-            rh = self.ROW_SLIDER if key in ("vol", "bri") else self.ROW_SWITCH
-            cy = y + S(rh) // 2
-            if key == "vol":
-                self._build_slider(key, labels[key], cy, mute=True)
-            elif key == "bri":
-                self._build_slider(key, labels[key], cy, mute=False)
-            else:
-                self._build_switch(key, labels[key], cy)
-            y += S(rh)
-
-    def _build_slider(self, key, label, cy, mute=False):
-        c = self.canvas
-        S = self.app.S
-        P = SettingsPanel
-        pad = S(18)
-        c.create_text(pad, cy, text=label, anchor="w", font=self.f_row, fill=TEXT)
-        x0 = S(76)
-        if mute:
-            x1, vx = S(260), S(306)
-        else:
-            x1, vx = S(306), self.w - pad
-        c.create_line(x0, cy, x1, cy, width=S(6), capstyle=tk.ROUND, fill=TRACK)
-        fill = c.create_line(x0, cy, x0 + 1, cy, width=S(6), capstyle=tk.ROUND, fill=P.ACTIVE_BG)
-        kr = S(8)
-        knob = c.create_oval(x0 - kr, cy - kr, x0 + kr, cy + kr, fill="#FFFFFF",
-                             outline=P.ACTIVE_BG, width=max(1, S(1)))
-        pct = c.create_text(vx, cy, text="--", anchor="e", font=self.f_row, fill=TEXT)
-        it = {"kind": "slider", "x0": x0, "x1": x1, "cy": cy, "kr": kr,
-              "fill": fill, "knob": knob, "pct": pct}
-        if mute:
-            mw, mh = S(52), S(26)
-            mcx = self.w - pad - mw // 2
-            img_off = self._pill(mw, mh, P.ITEM_BG, P.ITEM_STROKE)
-            img_on = self._pill(mw, mh, P.ACTIVE_BG, "")
-            mimg = c.create_image(mcx, cy, image=img_off)
-            mtext = c.create_text(mcx, cy, text="静音", font=self.f_small, fill=PILL_OFF_TEXT)
-            self._hit(mcx - mw // 2, cy - mh // 2, mcx + mw // 2, cy + mh // 2, "mute")
-            it.update({"mute_img": mimg, "mute_text": mtext, "img_off": img_off, "img_on": img_on})
-        self._hit(x0 - S(12), cy - S(18), x1 + S(12), cy + S(18), "slider", key)
-        self.items[key] = it
-
-    def _build_switch(self, key, label, cy):
-        c = self.canvas
-        S = self.app.S
-        P = SettingsPanel
-        pad = S(18)
-        c.create_text(pad, cy, text=label, anchor="w", font=self.f_row, fill=TEXT)
-        sw_w, sw_h = S(46), S(26)
-        sw_x = self.w - pad - sw_w // 2
-        kw = dict(track_off=SW_TRACK, track_on=P.ACTIVE_BG, knob_off=SW_KNOB, knob_on="#FFFFFF")
-        img_off = make_switch_image(self.app.root, sw_w, sw_h, False, P.CARD_BG, **kw)
-        img_on = make_switch_image(self.app.root, sw_w, sw_h, True, P.CARD_BG, **kw)
-        simg = c.create_image(sw_x, cy, image=img_off)
-        stext = c.create_text(sw_x - sw_w // 2 - S(10), cy, text="", anchor="e",
-                              font=self.f_small, fill=MUTED)
-        self._hit(S(10), cy - S(16), self.w - S(10), cy + S(16), "radio", key)
-        self.items[key] = {"kind": "switch", "img_off": img_off, "img_on": img_on,
-                           "img": simg, "text": stext}
-
-    # ------------------------------------------------------------ 交互
-    def _pick(self, x, y):
-        for (x0, y0, x1, y1, kind, payload) in self._hits:
-            if x0 <= x <= x1 and y0 <= y <= y1:
-                return kind, payload
-        return None, None
-
-    def _set_cursor(self, name):
-        if name != self._cursor:
-            self._cursor = name
-            try:
-                self.canvas.configure(cursor=name)
-            except tk.TclError:
-                pass
-
-    def _on_motion(self, e):
-        kind, _ = self._pick(e.x, e.y)
-        self._set_cursor("hand2" if kind else "")
-
-    def _slider_enabled(self, key):
-        if key == "vol":
-            return self.ctl.vol is not None
-        return self.ctl.bri_state == "ok"
-
-    def _value_from_x(self, key, x):
-        it = self.items[key]
-        frac = (x - it["x0"]) / float(max(1, it["x1"] - it["x0"]))
-        frac = max(0.0, min(1.0, frac))
-        if key == "vol":
-            return int(round(frac * 100))
-        return int(round(BRI_MIN + frac * (100 - BRI_MIN)))
-
-    def _apply_drag(self, key, x):
-        v = self._value_from_x(key, x)
-        if key == "vol":
-            self.ctl.set_volume(v / 100.0)
-        else:
-            self.ctl.set_brightness(v)
-        self._sync_all()
-
-    def _on_press(self, e):
-        kind, payload = self._pick(e.x, e.y)
-        if kind == "close":
-            self.close()
-        elif kind == "mute":
-            self.ctl.toggle_mute()
-            self._sync_all()
-        elif kind == "radio":
-            self._toggle_radio(payload)
-        elif kind == "slider":
-            if self._slider_enabled(payload):
-                self._drag = payload
-                self._apply_drag(payload, e.x)
-
-    def _on_drag(self, e):
-        if self._drag:
-            self._apply_drag(self._drag, e.x)
-
-    def _on_release(self, e):
-        if self._drag:
-            self._apply_drag(self._drag, e.x)
-            self._drag = None
-
-    def _toggle_radio(self, key):
-        kind = RADIO_KIND.get(key)
-        if not kind:
-            return
-        snap = self.ctl.snapshot()
-        st = snap["radios"].get(kind)
-        if st is None or st.get("state") in ("Unavailable", "Disabled") or kind in snap["radio_busy"]:
-            return
-        self.ctl.set_radio(kind, st.get("state") != "On")
-        self._sync_all()
-
-    # ------------------------------------------------------------ 状态同步
-    def _set_slider_pos(self, it, frac):
-        c = self.canvas
-        x0, x1, cy, kr = it["x0"], it["x1"], it["cy"], it["kr"]
-        x = x0 + (x1 - x0) * max(0.0, min(1.0, frac))
-        c.coords(it["fill"], x0, cy, max(x0 + 0.1, x), cy)
-        c.coords(it["knob"], x - kr, cy - kr, x + kr, cy + kr)
-
-    def _paint_slider(self, it, enabled):
-        c = self.canvas
-        if enabled:
-            c.itemconfigure(it["fill"], fill=SettingsPanel.ACTIVE_BG)
-            c.itemconfigure(it["knob"], state="normal")
-        else:
-            c.itemconfigure(it["fill"], fill=SettingsPanel.ITEM_STROKE)
-            c.itemconfigure(it["knob"], state="hidden")
-
-    def _sync_all(self):
-        if not self._alive:
-            return
-        snap = self.ctl.snapshot()
-        c = self.canvas
-        for key, it in self.items.items():
-            if key == "vol":
-                vol = snap["vol"]
-                if vol is None:
-                    c.itemconfigure(it["pct"], text="--")
-                    self._set_slider_pos(it, 0.0)
-                    self._paint_slider(it, False)
-                else:
-                    c.itemconfigure(it["pct"], text="%d%%" % int(round(vol * 100)))
-                    self._set_slider_pos(it, vol)
-                    self._paint_slider(it, True)
-                muted = bool(snap["mute"])
-                c.itemconfigure(it["mute_img"], image=it["img_on"] if muted else it["img_off"])
-                c.itemconfigure(it["mute_text"], text="已静音" if muted else "静音",
-                                fill=PILL_ON_TEXT if muted else PILL_OFF_TEXT)
-            elif key == "bri":
-                st, bri = snap["bri_state"], snap["bri"]
-                if st == "ok" and bri is not None:
-                    c.itemconfigure(it["pct"], text="%d%%" % int(bri))
-                    self._set_slider_pos(it, (bri - BRI_MIN) / float(100 - BRI_MIN))
-                    self._paint_slider(it, True)
-                elif st == "none":
-                    c.itemconfigure(it["pct"], text="不支持")
-                    self._set_slider_pos(it, 0.0)
-                    self._paint_slider(it, False)
-                elif st == "error":
-                    c.itemconfigure(it["pct"], text="不可用")
-                    self._paint_slider(it, False)
-                else:
-                    c.itemconfigure(it["pct"], text="…")
-                    self._paint_slider(it, False)
-            elif key in ("bt", "wifi"):
-                kind = RADIO_KIND[key]
-                st = snap["radios"].get(kind)
-                busy = kind in snap["radio_busy"]
-                if st is None:
-                    c.itemconfigure(it["img"], image=it["img_off"])
-                    rst = snap["radios_state"]
-                    if rst in ("idle", "loading"):
-                        txt = "读取中…"
-                    elif rst == "none":
-                        txt = "无此设备"
-                    else:
-                        txt = "不可用"
-                    c.itemconfigure(it["text"], text=txt)
-                    continue
-                rs = st.get("state")
-                on = (rs == "On")
-                c.itemconfigure(it["img"], image=it["img_on"] if on else it["img_off"])
-                if busy:
-                    txt = "切换中…"
-                elif rs == "On":
-                    txt = "已开启"
-                elif rs == "Off":
-                    txt = "已关闭"
-                elif rs == "Unavailable":
-                    txt = "无此设备"
-                elif rs == "Disabled":
-                    txt = "已被系统禁用"
-                else:
-                    txt = str(rs)
-                c.itemconfigure(it["text"], text=txt)
-
-    def _tick(self):
-        self._tick_job = None
-        if not self._alive:
-            return
-        try:
-            if "vol" in self.items and self._drag != "vol":
-                self.ctl.refresh_volume()      # 键盘多媒体键在外面改了音量也能跟上
-            self._sync_all()
-        except Exception:
-            pass
-        if self._alive:
-            self._tick_job = self.top.after(250, self._tick)
-
-    def close(self):
-        self._alive = False
-        if self._tick_job is not None:
-            try:
-                self.top.after_cancel(self._tick_job)
-            except Exception:
-                pass
-            self._tick_job = None
-        try:
-            self.top.destroy()
-        except Exception:
-            pass
-        if getattr(self.app, "_quick", None) is self:
-            self.app._quick = None
 
 
 class SettingsPanel:
@@ -8557,12 +8227,10 @@ class SettingsPanel:
         c.create_text(pad, S(456), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
         self._col_grid(S(490))
 
-        # 操控显示：快捷操控面板里显示哪几项（v3.7.0），2×2 排开；右边可直接打开面板
+        # 操控显示：条内显示哪几项快捷操控（v3.7.1），一行 4 枚；点岛上的列直接改
         c.create_text(pad, S(568), text="操控显示", anchor="w", font=self.f_row, fill=MUTED)
-        qx = w - pad
-        c.create_text(qx, S(568), text="打开快捷操控 ›", anchor="e", font=self.f_small,
-                      fill=self.ACTIVE_BG)
-        self._hit(qx - S(104), S(554), qx + S(4), S(582), "openquick")
+        c.create_text(w - pad, S(568), text="点岛上的项直接改", anchor="e",
+                      font=self.f_small, fill=MUTED)
         self._ctrl_grid(S(602))
 
         # 动作按钮
@@ -8609,7 +8277,7 @@ class SettingsPanel:
             self._hit(x0, y - cell_h // 2, x0 + cell_w, y + cell_h // 2, "col", key)
 
     def _ctrl_grid(self, y0):
-        """快捷操控的显示项（v3.7.0）：四枚胶囊一行排开，实心点=显示；只剩一项时不让再关"""
+        """条内显示的操控项（v3.7.1）：四枚胶囊一行排开，实心点=显示；只剩一项时不让再关"""
         c = self.canvas
         S = self.app.S
         pad = S(18)
@@ -8736,10 +8404,6 @@ class SettingsPanel:
             return
         elif kind == "ctrl":
             self.toggle_ctrl(payload)
-            return
-        elif kind == "openquick":
-            self.close()
-            self.app._open_quick()
             return
         elif kind == "rate":
             self.set_rate(payload)
@@ -8885,7 +8549,6 @@ class IslandApp:
         self.gcanvas = None
         self._gitem = None
         self._settings = None
-        self._quick = None           # 快捷操控面板（v3.7.0）
         self._collapsed = False
         self._mini = None
         self._drag_off = None
@@ -8933,6 +8596,7 @@ class IslandApp:
 
         self.root.after(500, self._ui_tick)
         self.root.after(2000, self._fullscreen_tick)
+        self.root.after(250, self._ensure_ctl_refresh)   # 条内有亮度/蓝牙/Wi-Fi 就把读数拉起来
         self._photo_start()
 
     # ------------------------------------------------------------ 初始化
@@ -9034,6 +8698,8 @@ class IslandApp:
         cv.bind("<ButtonRelease-1>", self._morph_release)
         cv.bind("<Button-1>", self._on_body_click)
         cv.bind("<Button-3>", self._on_menu)
+        cv.bind("<Motion>", self._on_body_motion)      # 悬停在操控列上显示手型
+        cv.bind("<MouseWheel>", self._on_wheel)        # 滚轮调音量 / 亮度
 
     def _glass_close(self):
         if self.gtop is None:
@@ -9119,12 +8785,18 @@ class IslandApp:
         return item[0]
 
     def _columns(self):
-        """当前启用的列（配置里可能只勾了几项）"""
+        """当前启用的硬件监控列（配置里可能只勾了几项）"""
         on = set(self._cols_on)
         return [c for c in ALL_COLUMNS if c[0] in on]
 
+    def _ctrl_cols(self):
+        """当前启用的操控列（v3.7.1）：和硬件列同款 (key, label, width)，排在硬件列后面"""
+        labels = dict(ALL_CONTROLS)
+        on = set(self._ctrls_on)
+        return [(k, labels[k], CTRL_WIDTH[k]) for k in CTRL_KEYS if k in on]
+
     def _strip_w(self):
-        return strip_width(self._columns())
+        return strip_width(self._columns() + self._ctrl_cols())
 
     def _acc(self, key):
         """某列的强调色：木材质上套深色主题的六色，浅色的糖果色压不住木纹"""
@@ -9212,7 +8884,6 @@ class IslandApp:
         都会露馅（浅描边压在照片上看不见），所以进轮换就切回深色，退出再还回去。
         """
         want = bool(on) and bool(self._photos)
-        self._close_quick()             # 快捷面板颜色/底图跟着主题走，重建更省事
         if want:
             if self.theme != "dark":
                 self._theme_keep = self.theme
@@ -9424,7 +9095,9 @@ class IslandApp:
         self._txt_fill = txt_col          # 断网时数值会临时变红，恢复时用这个
         self._cols = {}
         x = self.S(PAD_L)
-        for idx, (key, label, cw) in enumerate(self._columns()):
+        # v3.7.1：硬件监控列 + 操控列（音量/亮度/蓝牙/Wi-Fi）同款排开，操控列点击可改
+        ctrl_set = set(CTRL_KEYS)
+        for idx, (key, label, cw) in enumerate(self._columns() + self._ctrl_cols()):
             cw_px = self.S(cw)
             if idx:
                 gx = x - self.S(COL_GAP) // 2
@@ -9439,7 +9112,8 @@ class IslandApp:
             val = c.create_text(tx, self.S(28), text="--", anchor="w",
                                 font=self.f_val,
                                 fill=txt_col)
-            self._cols[key] = {"lab": lab, "val": val, "ring": ring, "cw": cw}
+            self._cols[key] = {"lab": lab, "val": val, "ring": ring, "cw": cw,
+                               "x0": x, "x1": x + cw_px, "ctrl": key in ctrl_set}
             x += cw_px + self.S(COL_GAP)
 
         # 右侧齿轮：单击直接打开设置面板（位置固定，只响应单击）
@@ -9462,6 +9136,8 @@ class IslandApp:
         c.bind("<ButtonPress-1>", self._morph_press)
         c.bind("<ButtonRelease-1>", self._morph_release)
         c.bind("<Button-1>", self._on_body_click)
+        c.bind("<Motion>", self._on_body_motion)      # 悬停在操控列上显示手型
+        c.bind("<MouseWheel>", self._on_wheel)        # 滚轮调音量 / 亮度
         self.root.after(1400, self._morph_prewarm)
 
     # ------------------------------------------------------------ 交互动画（苹果式弹簧）
@@ -9640,7 +9316,8 @@ class IslandApp:
 
     def _scene(self):
         """生成 / 复用整条胶囊的位图组（图标都是带透明通道的，底色交给下层）"""
-        cache_key = (self.theme, self._photo_on, self.material, tuple(self._cols_on))
+        cache_key = (self.theme, self._photo_on, self.material,
+                     tuple(self._cols_on), tuple(self._ctrls_on))
         sc = self._scene_cache.get(cache_key)
         if sc is not None:
             return sc
@@ -9671,7 +9348,7 @@ class IslandApp:
             track_hex = spec.get("ring_track") or TRACK
             if light_rim:
                 track_hex = _rgb_hex(_lerp(_hex_rgb(TRACK), _hex_rgb(TEXT), 0.30))
-            cols = self._columns()
+            cols = self._columns() + self._ctrl_cols()
             if self._photo_on:      # 照片上：轨道用半透明白，才不会糊成一团
                 rings = {key: RingGauge(self.root, rd, self.S(2), "#FFFFFF",
                                         self._acc(key), track_a=96, ss=rss)
@@ -9715,60 +9392,139 @@ class IslandApp:
         except Exception:
             pass
 
+    def _set_cursor(self, want):
+        """主画布和玻璃层画布一起设光标（玻璃模式下事件可能落在玻璃层上）"""
+        for cv in (self.canvas, self.gcanvas):
+            if cv is None:
+                continue
+            try:
+                if cv.cget("cursor") != want:
+                    cv.configure(cursor=want)
+            except Exception:
+                pass
+
     def _gear_hover_on(self, _e=None):
         self.canvas.itemconfigure(self._gear, image=self._gear_imgs[True])
-        self.canvas.configure(cursor="hand2")
+        self._set_cursor("hand2")
 
     def _gear_hover_off(self, _e=None):
         self.canvas.itemconfigure(self._gear, image=self._gear_imgs[False])
-        self.canvas.configure(cursor="")
+        self._set_cursor("")
 
     def _on_gear_click(self, e):
         self._toggle_settings()
 
-    def _on_body_click(self, e):
-        """v3.7.0：左键点岛身（齿轮以外）= 打开 / 收起快捷操控面板；齿轮归设置面板"""
-        if self._collapsed:
-            return
+    def _ctrl_at(self, x, y):
+        """坐标落在哪一列操控项上（兼容悬停展开时内容下移）；不在操控列返回 None"""
         try:
-            gx = self.w - self.S(PAD_R) - self.S(GEAR_W) // 2
-            gy = self.h0 // 2
-            r = self.S(GEAR_D) // 2 + self.S(6)
-            if abs(e.x - gx) <= r and abs(e.y - gy) <= r:
-                return                      # 点在齿轮上，让齿轮自己的绑定去开设置
+            yy = y - self._body_dy
+            if yy < 0 or yy > self.h0:
+                return None
+            for key in CTRL_KEYS:
+                col = self._cols.get(key)
+                if col and col["x0"] <= x <= col["x1"]:
+                    return key
         except Exception:
             pass
-        self._toggle_quick()
+        return None
 
-    def _toggle_quick(self):
-        """左键点岛身 = 打开 / 收起快捷操控面板"""
-        if self._quick is not None:
-            self._quick.close()
+    def _gear_at(self, x, y):
+        try:
+            gx = self.w - self.S(PAD_R) - self.S(GEAR_W) // 2
+            gy = self.h0 // 2 + self._body_dy
+            r = self.S(GEAR_D) // 2 + self.S(6)
+            return abs(x - gx) <= r and abs(y - gy) <= r
+        except Exception:
+            return False
+
+    def _on_body_click(self, e):
+        """v3.7.1：左键点操控列 = 直接改（音量/亮度 +10%，蓝牙/Wi-Fi 开关）；点别处无动作"""
+        if self._collapsed:
             return
-        self._open_quick()
+        key = self._ctrl_at(e.x, e.y)
+        if key:
+            self._click_control(key)
 
-    def _open_quick(self):
-        if self._quick is not None:
-            self._quick.close()
-        if self._settings is not None:
-            self._settings.close()
-        self._quick = QuickPanel(self)
+    def _on_body_motion(self, e):
+        try:
+            hit = bool(self._ctrl_at(e.x, e.y)) or self._gear_at(e.x, e.y)
+            self._set_cursor("hand2" if hit else "")
+        except Exception:
+            pass
+
+    def _click_control(self, key):
+        """点一下操控列：音量/亮度 +10%，静音时点音量先取消静音；蓝牙/Wi-Fi 直接开关"""
+        ctl = self.ctl
+        try:
+            if key == "vol":
+                ctl.refresh_volume()
+                snap = ctl.snapshot()
+                if snap["vol"] is None:
+                    return
+                if snap["mute"]:
+                    ctl.set_mute(False)             # 静音中点一下：先放开声音
+                else:
+                    pct = int(round(snap["vol"] * 100))
+                    nxt = (pct // VOL_STEP + 1) * VOL_STEP
+                    if nxt > 100:
+                        nxt = 0
+                    ctl.set_volume(nxt / 100.0)
+            elif key == "bri":
+                snap = ctl.snapshot()
+                if snap["bri_state"] != "ok" or snap["bri"] is None:
+                    return
+                nxt = int(snap["bri"]) + BRI_STEP
+                if nxt > 100:
+                    nxt = BRI_MIN                 # 到顶再点回 5%
+                ctl.set_brightness(nxt)
+            elif key in ("bt", "wifi"):
+                kind = RADIO_KIND[key]
+                snap = ctl.snapshot()
+                st = snap["radios"].get(kind)
+                if (st is None or kind in snap["radio_busy"]
+                        or st.get("state") in ("Unavailable", "Disabled")):
+                    return
+                ctl.set_radio(kind, st.get("state") != "On")
+            else:
+                return
+        except Exception:
+            return
+        self._update_controls()
+
+    def _on_wheel(self, e):
+        """滚轮停在音量/亮度列上：每格 ±5%"""
+        key = self._ctrl_at(e.x, e.y)
+        if key not in ("vol", "bri"):
+            return
+        step = WHEEL_STEP if getattr(e, "delta", 0) > 0 else -WHEEL_STEP
+        ctl = self.ctl
+        try:
+            if key == "vol":
+                ctl.refresh_volume()
+                snap = ctl.snapshot()
+                if snap["vol"] is None:
+                    return
+                cur = int(round(snap["vol"] * 100))
+                nv = max(0, min(100, cur + step))
+                if snap["mute"] and nv > 0:
+                    ctl.set_mute(False)
+                ctl.set_volume(nv / 100.0)
+            else:
+                snap = ctl.snapshot()
+                if snap["bri_state"] != "ok" or snap["bri"] is None:
+                    return
+                nv = max(BRI_MIN, min(100, int(snap["bri"]) + step))
+                ctl.set_brightness(nv)
+        except Exception:
+            return
+        self._update_controls()
 
     def _toggle_settings(self):
         """齿轮 = 打开 / 收起设置面板"""
         if self._settings is not None:
             self._settings.close()
             return
-        self._close_quick()
         self._settings = SettingsPanel(self)
-
-    def _close_quick(self):
-        if self._quick is not None:
-            try:
-                self._quick.close()
-            except Exception:
-                pass
-            self._quick = None
 
     # ------------------------------------------------------------ 收起 / 展开
     def _collapse(self):
@@ -9777,7 +9533,6 @@ class IslandApp:
             return
         if self._settings is not None:
             self._settings.close()
-        self._close_quick()
 
         self._morph_reset()
         img = tk.PhotoImage(master=self.root, data=MINI_B64)
@@ -9862,6 +9617,11 @@ class IslandApp:
         if not d or not self._cols:
             return
         c = self.canvas
+        if "vol" in self._cols:
+            try:
+                self.ctl.refresh_volume()     # 约 3ms：外面用多媒体键改音量也能跟上
+            except Exception:
+                pass
         cpu = d.get("cpu", 0.0)
         mem_total = d.get("mem_total", 0) or 1
         mem_used = d.get("mem_used", 0)
@@ -9940,6 +9700,104 @@ class IslandApp:
         want = imgs[load_color(cpu)]
         if c.itemcget(self._avatar, "image") != str(want):
             c.itemconfigure(self._avatar, image=want)
+
+        self._update_controls(c)
+
+    def _ensure_ctl_refresh(self):
+        """条内显示着亮度/蓝牙/Wi-Fi 就把读数拉起来（后台线程里等 PowerShell 冷启动）"""
+        if self._collapsed:
+            return
+        try:
+            keys = set(self._ctrls_on)
+            if "vol" in keys:
+                self.ctl.refresh_volume()
+            want_bri = "bri" in keys
+            want_radio = "bt" in keys or "wifi" in keys
+            if want_bri or want_radio:
+                self.ctl.start_refresh(want_bri=want_bri, want_radio=want_radio)
+        except Exception:
+            pass
+
+    def _update_controls(self, c=None):
+        """把条内操控列（音量/亮度/蓝牙/Wi-Fi）的文字和圆环刷成 QuickCtl 缓存里的最新值"""
+        if self._collapsed or not self._cols:
+            return
+        c = c or self.canvas
+        try:
+            snap = self.ctl.snapshot()
+        except Exception:
+            return
+        base = getattr(self, "_txt_fill", TEXT)
+        accent = self._acc
+        try:
+            col = self._cols.get("vol")
+            if col:
+                vol, muted = snap["vol"], bool(snap["mute"])
+                if vol is None:
+                    c.itemconfigure(col["val"], text="--", font=self.f_val, fill=MUTED)
+                    self._set_ring("vol", 0.0)
+                elif muted:
+                    c.itemconfigure(col["val"], text="静音", font=self.f_val, fill=accent("vol"))
+                    self._set_ring("vol", 0.0)
+                else:
+                    c.itemconfigure(col["val"], text="%d%%" % int(round(vol * 100)),
+                                    font=self.f_val, fill=base)
+                    self._set_ring("vol", vol)
+
+            col = self._cols.get("bri")
+            if col:
+                st, bri = snap["bri_state"], snap["bri"]
+                if st == "ok" and bri is not None:
+                    c.itemconfigure(col["val"], text="%d%%" % int(bri),
+                                    font=self.f_val, fill=base)
+                    self._set_ring("bri", (bri - BRI_MIN) / float(100 - BRI_MIN))
+                elif st == "none":
+                    c.itemconfigure(col["val"], text="不支持", font=self.f_val_s, fill=MUTED)
+                    self._set_ring("bri", 0.0)
+                elif st == "error":
+                    c.itemconfigure(col["val"], text="不可用", font=self.f_val_s, fill=MUTED)
+                    self._set_ring("bri", 0.0)
+                else:
+                    c.itemconfigure(col["val"], text="…", font=self.f_val, fill=MUTED)
+                    self._set_ring("bri", 0.0)
+
+            for key in ("bt", "wifi"):
+                col = self._cols.get(key)
+                if not col:
+                    continue
+                kind = RADIO_KIND[key]
+                st = snap["radios"].get(kind)
+                busy = kind in snap["radio_busy"]
+                if st is None:
+                    rst = snap["radios_state"]
+                    if rst in ("idle", "loading"):
+                        txt = "…"
+                    elif rst == "none":
+                        txt = "无"
+                    else:
+                        txt = "!"
+                    c.itemconfigure(col["val"], text=txt, font=self.f_val_s, fill=MUTED)
+                    self._set_ring(key, 0.0)
+                    continue
+                rs = st.get("state")
+                on = (rs == "On")
+                fill = accent(key) if on else base
+                if busy:
+                    txt = "…"
+                elif rs == "On":
+                    txt = "开"
+                elif rs == "Off":
+                    txt = "关"
+                elif rs == "Unavailable":
+                    txt, fill = "无", MUTED
+                elif rs == "Disabled":
+                    txt, fill = "禁", MUTED
+                else:
+                    txt, fill = "?", MUTED
+                c.itemconfigure(col["val"], text=txt, font=self.f_val, fill=fill)
+                self._set_ring(key, 1.0 if on else 0.0)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------ 定时刷新
     def _ui_tick(self):
@@ -10023,7 +9881,7 @@ class IslandApp:
                                  command=lambda k=key: self.toggle_column(k))
         m.add_cascade(label="显示项", menu=csub)
 
-        # v3.7.0：快捷操控面板里显示哪几项（至少留一项）
+        # v3.7.1：条内显示哪几项操控（至少留一项；点岛上的列就能直接改）
         qsub = tk.Menu(m, tearoff=0, bg=MENU_BG, fg=TEXT,
                        activebackground=MENU_ACTIVE, activeforeground=TEXT, bd=0,
                        font=self.f_menu)
@@ -10034,7 +9892,6 @@ class IslandApp:
             qsub.add_checkbutton(label=label, variable=v,
                                  command=lambda k=key: self.toggle_ctrl(k))
         m.add_cascade(label="操控显示", menu=qsub)
-        m.add_command(label="快捷操控面板", command=self._open_quick)
 
         self._auto_var = tk.BooleanVar(value=self._autostart_enabled())
         m.add_checkbutton(label="开机自启动", variable=self._auto_var,
@@ -10073,7 +9930,6 @@ class IslandApp:
             return
         if self._photo_on and name != "dark":
             return                      # 面板里那一排本来就是灰的，这里再兜一层
-        self._close_quick()
         apply_theme(name)
         self.theme = name
         if self._photo_on:
@@ -10097,7 +9953,6 @@ class IslandApp:
         """换材质：只换底图和文字色，宽度不变，所以原地重画即可"""
         if name not in MATERIALS or name == self.material:
             return
-        self._close_quick()
         self.material = name
         _cfg_patch({"material": name})
         self._morph_reset()
@@ -10122,7 +9977,7 @@ class IslandApp:
         self.set_columns([k for k in COLUMN_KEYS if k in on])
 
     def toggle_ctrl(self, key):
-        """快捷操控显示项开关：至少留一项"""
+        """条内操控显示项开关：至少留一项"""
         if key not in CTRL_KEYS:
             return
         on = set(self._ctrls_on)
@@ -10135,15 +9990,14 @@ class IslandApp:
         self.set_controls([k for k in CTRL_KEYS if k in on])
 
     def set_controls(self, keys):
-        """改快捷操控显示项：存配置；面板开着就按新清单重开（高度跟着行数变）"""
+        """改条内显示的操控项：存配置；条宽跟着变，整条重建并拉起新项的读数"""
         keys = _sanitize_ctrls(keys)
         if keys == self._ctrls_on:
             return
         self._ctrls_on = keys
         _cfg_patch({"controls": keys})
-        if self._quick is not None:
-            self._quick.close()
-            self._quick = QuickPanel(self)
+        self._rebuild_strip()
+        self._ensure_ctl_refresh()
 
     def set_columns(self, keys):
         """改显示项：胶囊宽度会变，窗口尺寸、内容、底图全部按新宽度重建"""
@@ -10152,7 +10006,10 @@ class IslandApp:
             return
         self._cols_on = keys
         _cfg_patch({"columns": keys})
-        self._close_quick()
+        self._rebuild_strip()
+
+    def _rebuild_strip(self):
+        """列清单变了（宽度跟着变）：窗口尺寸、内容、底图全部按新宽度重建"""
         self._morph_reset()
         self._scene_cache.clear()
         self._morph_cache.clear()
@@ -10171,12 +10028,6 @@ class IslandApp:
         self.set_rate_value(self._rate_var.get())
 
     def _quit(self):
-        if self._quick is not None:
-            try:
-                self._quick.close()
-            except Exception:
-                pass
-            self._quick = None
         if self._settings is not None:
             try:
                 self._settings.top.destroy()
@@ -10266,7 +10117,7 @@ class IslandApp:
             #   不然一开开关面板就连岛一起消失、再也没处关（v3.6.2 的老毛病）
             covered = fs or cov
             detail = fdet if fs else cdet
-            panel_open = self._settings is not None or self._quick is not None
+            panel_open = self._settings is not None
             let_way = covered and not panel_open
             prev = self._fs_streak
             if let_way:
@@ -10280,7 +10131,6 @@ class IslandApp:
                 if not self._hidden_for_fullscreen:
                     self._hidden_for_fullscreen = True
                     # 面板开着时不会走到这里（let_way 已排除）；防御一下
-                    self._close_quick()
                     if self._settings is not None:
                         try:
                             self._settings.close()
