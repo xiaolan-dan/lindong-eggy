@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>报表 09 · 快捷操控面板：音量 / 亮度 / 蓝牙 / Wi-Fi（v3.7.0）</title>
+<style>
+  :root { --ink:#12181f; --sub:#5b6773; --line:#e3e8ef; --accent:#2f6fed; --ok:#1f9254; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px 72px; font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+         color:var(--ink); background:#f6f8fb; line-height:1.75; }
+  .wrap { max-width:940px; margin:0 auto; }
+  header { border-left:5px solid var(--accent); padding:6px 0 6px 18px; margin-bottom:8px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:.3px; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta b { color:var(--ink); font-weight:600; }
+  h2 { font-size:18px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  p, li { font-size:14.5px; }
+  ul { padding-left:22px; margin:8px 0; }
+  code { background:#eef2f8; padding:1px 6px; border-radius:4px; font-size:13px;
+         font-family:"Cascadia Mono",Consolas,monospace; color:#1c3f7c; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.5px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f4fa; font-weight:600; }
+  .kv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .kv div { display:flex; gap:12px; font-size:13.5px; padding:5px 0; }
+  .kv span:first-child { width:150px; color:var(--sub); flex:none; }
+  .verdict { background:#eaf6ee; border:1px solid #bfe3cb; border-radius:10px; padding:14px 18px; font-size:14px; }
+  .verdict b { color:#1f9254; }
+  .warn { background:#fff7e8; border:1px solid #f3d9a4; border-radius:10px; padding:14px 18px; font-size:14px; }
+  footer { margin-top:40px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding-top:14px; }
+  pre { background:#0f1620; color:#cfe3ff; border-radius:8px; padding:14px 16px; font-size:12.5px;
+        overflow:auto; line-height:1.6; font-family:"Cascadia Mono",Consolas,monospace; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; margin-right:6px; }
+  .tag.new { background:#eaf6ee; color:#1f9254; border:1px solid #bfe3cb; }
+  .tag.old { background:#eef2f8; color:#1c3f7c; border:1px solid #cdd9ea; }
+  .yes { color:#1f9254; font-weight:600; }
+  .no { color:#c0392b; font-weight:600; }
+  .shot { margin:14px 0 6px; }
+  .shot img { display:block; max-width:100%; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .shot .cap { color:var(--sub); font-size:12.5px; margin-top:6px; }
+  .shot.half img { max-width:520px; }
+  .quote { background:#fff; border-left:4px solid var(--accent); padding:10px 16px; margin:12px 0; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>报表 09 · 快捷操控面板：音量 / 亮度 / 蓝牙 / Wi-Fi（v3.7.0）</h1>
+  <div class="meta">项目 <b>LINDONG-EGGY</b> · 版本 <b>v3.7.0</b> · 2026-12-19</div>
+</header>
+
+<h2>一、需求</h2>
+<div class="quote">「添加一些操控功能可以快捷操控音量屏幕亮度蓝牙等，同时显示哪些（如单独显示蓝牙）可以随便配置」</div>
+<ul>
+  <li><span class="tag new">新功能</span>左键点岛身（齿轮以外）弹出「<b>快捷操控</b>」面板：音量、屏幕亮度、蓝牙、Wi‑Fi 四项快捷开关/滑块。</li>
+  <li>显示哪些项可以随便配：只留蓝牙也行；配置存进 <code>config.json</code> 的 <code>"controls"</code> 键（如 <code>["bt"]</code>）。</li>
+  <li>约束：单文件 <code>dynamic_island.py</code>、Tkinter + ctypes Win32、<b>纯标准库</b>，不引入第三方依赖。</li>
+</ul>
+
+<h2>二、交付效果</h2>
+
+<div class="shot">
+  <img src="assets/v370_island_plus_panel.png" alt="岛与快捷操控面板在桌面上的位置">
+  <div class="cap">左键点岛身 → 岛正下方弹出快捷操控面板（背景为真实桌面）。</div>
+</div>
+
+<h3>四项操控</h3>
+<table>
+  <tr><th style="width:16%">项目</th><th>交互</th><th style="width:34%">状态文字 / 边界</th></tr>
+  <tr>
+    <td><b>音量</b></td>
+    <td>滑块 0~100%：点哪跳哪、按住可拖；右侧「静音 / 已静音」按钮一键切换。面板开着时每 250ms 跟随外部多媒体键改的音量。</td>
+    <td>走系统默认输出设备（Core Audio），主线程同步调用约 3ms，不卡界面。</td>
+  </tr>
+  <tr>
+    <td><b>亮度</b></td>
+    <td>滑块 5%~100%：点哪跳哪、按住可拖。</td>
+    <td>下限留 5% 防止部分笔记本调到 0 全黑；没有亮度接口的机器显示「不支持」并禁用滑块。</td>
+  </tr>
+  <tr>
+    <td><b>蓝牙</b></td>
+    <td>整行可点的跑道开关。</td>
+    <td>已开启 / 已关闭 / 切换中… / 无此设备 / 已被系统禁用 / 读取中…</td>
+  </tr>
+  <tr>
+    <td><b>Wi‑Fi</b></td>
+    <td>整行可点的跑道开关。</td>
+    <td>状态文字同上。</td>
+  </tr>
+</table>
+
+<div class="shot half">
+  <img src="assets/v370_quickpanel.png" alt="快捷操控面板四项全开">
+  <div class="cap">四项全开：音量 45%（带静音按钮）、亮度 70%、蓝牙 / Wi‑Fi 开关。</div>
+</div>
+
+<h3>显示哪些，随便配</h3>
+<ul>
+  <li><b>设置面板</b>（右键 → 设置）新增「<b>操控显示</b>」四格：音量 / 亮度 / 蓝牙 / Wi‑Fi，实心点 = 显示，空心 = 隐藏；<b>至少保留一项</b>。右侧另有「<b>打开快捷操控 ›</b>」直达链接。</li>
+  <li><b>右键菜单</b>新增「<b>操控显示</b>」子菜单（4 个勾选项）与「快捷操控面板」命令。</li>
+  <li>面板行清单由 <code>ALL_CONTROLS</code> 与 <code>app._ctrls_on</code> 决定，高度按行数自适应 —— 只留蓝牙时面板就只剩一行。</li>
+</ul>
+
+<div class="shot half">
+  <img src="assets/v370_settings_ctrl.png" alt="设置面板下半截：操控显示四格">
+  <div class="cap">设置面板下半截：「操控显示」四格（实心点=显示）+「打开快捷操控 ›」。</div>
+</div>
+
+<div class="shot half">
+  <img src="assets/v370_quickpanel_bt_only.png" alt="只显示蓝牙时的快捷操控面板">
+  <div class="cap">配置为只显示蓝牙（<code>"controls": ["bt"]</code>）时：面板只剩这一行，高度自动收窄（230px）。</div>
+</div>
+
+<h2>三、实现要点</h2>
+<h3>1）界面（纯 Tkinter 画布自绘）</h3>
+<ul>
+  <li>新增 <code>QuickPanel</code> 类（仿 <code>SettingsPanel</code> 风格，画布自绘 + 命中测试），浮在岛正下方；点岛身 / 点 × / 按 Esc 关闭。</li>
+  <li>布局常量：<code>W_LOG=384</code>、<code>H_TOP=60</code>、<code>ROW_SLIDER=58</code>、<code>ROW_SWITCH=46</code>、<code>H_BOTTOM=16</code>，高度 = 顶部 + 各显示项行高之和 + 底部。</li>
+  <li><code>IslandApp</code>：<code>_on_body_click</code>（齿轮半径内忽略，不抢设置齿轮）、<code>_toggle_quick / _open_quick / _close_quick</code>、<code>toggle_ctrl / set_controls</code>；画布与玻璃层画布都绑 <code>&lt;Button-1&gt;</code>。</li>
+  <li>快捷面板开着也计入 <code>panel_open</code>（<code>_settings is not None or _quick is not None</code>），不触发「全屏/遮挡时隐藏」。</li>
+</ul>
+
+<h3>2）系统后端 <code>QuickCtl</code></h3>
+<table>
+  <tr><th style="width:16%">能力</th><th>做法</th><th style="width:30%">实测耗时（本机）</th></tr>
+  <tr><td>音量 / 静音</td><td>Core Audio ctypes COM：<code>CoCreateInstance → IMMDeviceEnumerator.GetDefaultAudioEndpoint → IMMDevice.Activate → IAudioEndpointVolume</code></td><td>约 3ms（主线程同步）</td></tr>
+  <tr><td>屏幕亮度</td><td>WMI <code>root\WMI</code> <code>WmiMonitorBrightness</code> 读；<code>Invoke-CimMethod … WmiSetBrightness</code> 写（<code>dxva2 GetMonitorBrightness</code> 在本机失败已弃用）</td><td>读 ~20ms · 写 ~30–140ms</td></tr>
+  <tr><td>蓝牙 / Wi‑Fi</td><td>WinRT <code>Windows.Devices.Radios.Radio</code>（通过 Windows PowerShell 5.1 调 WinRT）</td><td>列设备 ~2ms · 切换开关 ~1–1.7s</td></tr>
+</table>
+<ul>
+  <li><b>常驻 PowerShell 子进程 <code>_PSWorker</code></b>：脚本写到 <code>%LOCALAPPDATA%\LINDONG-EGGY\ps\ctl_worker.ps1</code>，<code>CREATE_NO_WINDOW</code>（不闪黑框），stdin 命令 / stdout 行协议，读线程 + 队列 + 超时 + 自动重启。避免每次冷启动 powershell。</li>
+  <li>冷启动（含 WinRT + WMI 初始化）约 <b>4.6 秒</b>，期间界面显示「…」/「读取中…」；之后很快。只配置了音量时不会启动 PowerShell；退出灵动岛时 <code>ctl.shutdown()</code> 一并结束 worker。</li>
+  <li>所有耗时操作都在后台线程，界面不卡；读取失败/设备缺失时对应项显示不可用状态，点击无效。</li>
+</ul>
+
+<h2>四、配置</h2>
+<pre>// %LOCALAPPDATA%\LINDONG-EGGY\config.json
+{"fs_hide": false, "controls": ["bt"]}      // 只显示蓝牙</pre>
+<ul>
+  <li>未写过 <code>"controls"</code> 时默认四项全显示；<code>_sanitize_ctrls()</code> 过滤非法键；空数组视为不合法（至少留一项）。</li>
+  <li>用户现有配置 <code>{"fs_hide": false}</code>（全屏/遮挡时隐藏是用户自己关的）保持不变，升级后默认四项全显。</li>
+</ul>
+
+<h2>五、验证（<code>v370_verify.py</code> → ALL PASS）</h2>
+<h3>1）真实硬件往返（全部测通并还原）</h3>
+<table>
+  <tr><th style="width:18%">项目</th><th>过程</th><th style="width:14%">结果</th></tr>
+  <tr><td>音量</td><td>读 0.521 → 设 0.35 → 读回一致 → 还原 0.521</td><td class="yes">PASS</td></tr>
+  <tr><td>静音</td><td>toggle 静音 → 读回 mute=True → 再 toggle 还原</td><td class="yes">PASS</td></tr>
+  <tr><td>亮度</td><td>读 86 → 设 82 → 读回 82 → 还原 86</td><td class="yes">PASS</td></tr>
+  <tr><td>蓝牙</td><td>Off → On → Off 往返并还原为 Off</td><td class="yes">PASS</td></tr>
+</table>
+
+<h3>2）UI 逻辑（FakeCtl 驱动）</h3>
+<ul>
+  <li>点岛身开面板：四项全开时 keys=[vol, bri, bt, wifi]，高 536px；齿轮区域不抢点击。</li>
+  <li>音量滑块：点 50% / 拖 10–90% / 松 80%，knob 位置与数值正确；静音按钮切换文字。</li>
+  <li>亮度滑块：50% → 点 80% → <code>set_brightness(81)</code>；不支持态显示「不支持」且点击无效。</li>
+  <li>蓝牙 / Wi‑Fi：整行可点；Unavailable 不响应；× 关闭正常。</li>
+  <li><code>SettingsPanel</code> 含 4 个 ctrl 命中区 + openquick；<code>toggle_ctrl</code> 写配置、最后一项不可关；只留 <code>bt</code> 时 <code>QuickPanel</code> keys=["bt"]、高 230px；再恢复四项。</li>
+  <li>全屏联动：快捷面板开着 tick 不计数（streak=0 不隐藏），关闭后两拍隐藏，窗口让开回来。</li>
+  <li>测试结束后 <code>config.json</code> 与 <code>fs.log</code> 已还原（19:17:33）；worker 进程 0 残留。</li>
+</ul>
+
+<h2>六、局限与提醒</h2>
+<ul class="warn">
+  <li>亮度依赖 WMI 亮度接口：台式机 / 无亮度接口的屏幕会显示「不支持」并禁用滑块。</li>
+  <li>蓝牙 / Wi‑Fi 依赖 WinRT <code>Radio</code>：旧系统或无无线电设备时显示「无此设备 / 不可用」。</li>
+  <li>首次打开含亮度/蓝牙/Wi‑Fi 的快捷面板要等 PowerShell worker 冷启动约 3~4 秒（显示「…」/「读取中…」），之后秒开。</li>
+  <li>Wi‑Fi 切换未在本机做真实开关测试（避免断网），已测状态读取与 UI 逻辑；蓝牙做了真实 On/Off 往返并还原。</li>
+  <li>与以往一样，UI 逻辑用「直接调用 handler + 截图」验证，未做合成鼠标点击（Tk 收不到合成点击），真机点击即可正常使用。</li>
+</ul>
+
+<h2>七、交付</h2>
+<div class="kv">
+  <div><span>代码</span><span><code>D:\LINDONG-EGGY\dynamic_island.py</code> · <code>APP_VERSION = "3.7.0"</code> · commit <code>4db3085</code></span></div>
+  <div><span>安装包</span><span>LingDong-EGGY-v3.7.0-Setup.exe · 16,763,048 字节 · 已静默装到 <code>D:\Apps\LingDong-EGGY</code>（注册表 DisplayVersion 3.7.0，已启动运行）</span></div>
+  <div><span>绿色版</span><span>LingDong-EGGY-v3.7.0.exe · 14,914,934 字节</span></div>
+  <div><span>文档</span><span>README.md 升到 v3.7.0（新增「快捷操控面板」整节、交互表、设置面板说明）；安装包 LingDong-EGGY.iss AppVer 3.7.0</span></div>
+  <div><span>Release</span><span>github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.7.0（id 489024497，两附件已上传）</span></div>
+</div>
+
+<div class="verdict" style="margin-top:22px"><b>结论：</b>v3.7.0 新增快捷操控面板：左键点岛身弹出，音量/亮度为可拖滑块（音量带一键静音、亮度保底 5%），蓝牙/Wi‑Fi 为整行开关；显示哪些项可在设置面板「操控显示」或右键菜单「操控显示」随意配置并持久化（只显示蓝牙也行）。后端分别走 Core Audio / WMI / WinRT Radio，耗时操作后台线程 + 常驻无窗口 PowerShell worker，界面不卡；真实硬件往返与 UI 逻辑全部验证通过。</div>
+
+<footer>2026-12-19 · 自动化流程生成</footer>
+</div>
+</body>
+</html>
