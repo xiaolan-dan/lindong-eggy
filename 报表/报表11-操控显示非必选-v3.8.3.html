@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>报表 11 · 操控显示改为非必选（v3.8.3）</title>
+<style>
+body{margin:0;background:#0b0f17;color:#e8edf6;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif;line-height:1.7}
+.wrap{max-width:900px;margin:0 auto;padding:40px 24px 60px}
+h1{font-size:28px;margin:0 0 6px}.sub{color:#8ea0b8;margin-bottom:24px}
+.card{background:#141a24;border:1px solid #2a3445;border-radius:14px;padding:18px 20px;margin:14px 0}
+code{background:#1e2735;border-radius:5px;padding:2px 6px;color:#b9d7ff}
+img{max-width:100%;border-radius:10px;border:1px solid #2a3445;margin:10px 0}
+.ok{color:#4fd1a1}.cap{color:#8ea0b8;font-size:13px}
+</style></head><body><div class="wrap">
+<h1>报表 11 · 操控显示改为非必选</h1><div class="sub">LingDong-EGGY v3.8.3 · 2026-12-20</div>
+<div class="card"><b>改动</b>：设置面板 / 右键菜单里「操控显示」下的音量、亮度、蓝牙、Wi-Fi 四项不再是必选项，可以全部取消，条内只保留硬件监控列。硬件监控列仍至少保留一项；开启「上限 6 项」时总数规则不变。</div>
+<h2>具体行为</h2>
+<div class="card">
+- 操控项全部取消：<code>"controls": []</code>，条内不再显示任何操控列，不报错、不自动补回。<br>
+- 设置面板里直接点最后一个已勾选的操控项即可取消（以前最后一项点不动）。<br>
+- 关闭「上限 6 项」后，也可以保持 0 个操控项；需要时再勾回来。<br>
+- 硬件监控列底线不变：至少保留 1 项；最后一列仍点不动。<br>
+- <span class="ok">v383_verify.py PASS=11 FAIL=0</span>：空清单、连续取消到最后一项、设置面板点掉最后一项、写入配置、重启保持、硬件底线均已验证。
+</div>
+<h2>界面参考</h2>
+<img src="assets/v382_settings_cap6.png" alt="设置面板 操控显示全部为空">
+<div class="cap">设置面板「操控显示」四项全空（默认硬件六项 + 上限 6 开启时的状态）；v3.8.3 起在任意数量配置下都可以取消到全空。</div>
+<div class="card"><b>开发者信息</b>：Pidan UI 项目组<br>项目主页：<code>eggyui.mysxl.cn</code><br>开源项目页：<code>openpidanui.myasxl.cn</code></div>
+</div></body></html>

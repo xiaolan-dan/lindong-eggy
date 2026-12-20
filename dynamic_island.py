@@ -52,7 +52,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.8.2"
+APP_VERSION = "3.8.3"
 DEV_NAME = "Pidan UI 项目组"
 DEV_URL = "eggyui.mysxl.cn"
 DEV_URL2 = "openpidanui.myasxl.cn"
@@ -310,12 +310,11 @@ WHEEL_STEP = 5              # 滚轮一格调整的百分比
 
 
 def _sanitize_ctrls(keys):
-    """配置里的操控项过滤一遍：只认已知项，空的话退回全部四项（至少留一项）"""
+    """配置里的操控项过滤一遍：只认已知项；允许空清单（操控显示不是必选项）"""
     if not isinstance(keys, (list, tuple)):
         return list(CTRL_KEYS)
     s = set(keys)
-    on = [k for k in CTRL_KEYS if k in s]
-    return on or list(CTRL_KEYS)
+    return [k for k in CTRL_KEYS if k in s]
 
 
 # v3.8.0：条内总项数上限（硬件监控 + 快捷操控合计最多 6 项，可在设置/右键里关掉）
@@ -8325,7 +8324,6 @@ class SettingsPanel:
         cell_w = (self.w - pad * 2 - gap * (n - 1)) // n
         cell_h = S(32)
         on = set(self.app._ctrls_on)
-        last = len(on) <= 1
         full = (self.app._cap6 and
                 len(self.app._columns()) + len(self.app._ctrl_cols()) >= MAX_VISIBLE_ITEMS)
         for i, (key, label) in enumerate(ALL_CONTROLS):
@@ -8347,8 +8345,6 @@ class SettingsPanel:
                               outline=(MUTED if blocked else PILL_OFF_TEXT), width=max(1, S(1)))
             c.create_text(dot_x + S(8), y, text=label, anchor="w", font=self.f_row,
                           fill=(PILL_ON_TEXT if active else (MUTED if blocked else PILL_OFF_TEXT)))
-            if active and last:
-                continue
             self._hit(x0, y - cell_h // 2, x0 + cell_w, y + cell_h // 2, "ctrl", key)
 
     def _seg_row(self, y, items, current, kind, disabled=False):
@@ -8486,9 +8482,6 @@ class SettingsPanel:
         self._build()
 
     def toggle_ctrl(self, key):
-        on = set(self.app._ctrls_on)
-        if key in on and len(on) <= 1:
-            return                       # 最后一项留住，不许全部关掉
         self.app.toggle_ctrl(key)
         self._build()
 
@@ -9932,7 +9925,7 @@ class IslandApp:
                                  command=lambda k=key: self.toggle_column(k))
         m.add_cascade(label="显示项", menu=csub)
 
-        # v3.7.1：条内显示哪几项操控（至少留一项；点岛上的列就能直接改）
+        # v3.7.1：条内显示哪几项操控（不是必选项，可以全部取消；点岛上的列就能直接改）
         qsub = tk.Menu(m, tearoff=0, bg=MENU_BG, fg=TEXT,
                        activebackground=MENU_ACTIVE, activeforeground=TEXT, bd=0,
                        font=self.f_menu)
@@ -10036,13 +10029,11 @@ class IslandApp:
         self.set_columns([k for k in COLUMN_KEYS if k in on])
 
     def toggle_ctrl(self, key):
-        """条内操控显示项开关：至少留一项；开启上限时与硬件项合计不超过 6 项"""
+        """条内操控显示项开关（不是必选项，可以全部取消）；开启上限时与硬件项合计不超过 6 项"""
         if key not in CTRL_KEYS:
             return
         on = set(self._ctrls_on)
         if key in on:
-            if len(on) <= 1:
-                return
             on.discard(key)
         else:
             if self._cap6 and len(self._columns()) + len(self._ctrl_cols()) >= MAX_VISIBLE_ITEMS:
