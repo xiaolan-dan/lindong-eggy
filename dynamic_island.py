@@ -52,7 +52,10 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.8.1"
+APP_VERSION = "3.8.2"
+DEV_NAME = "Pidan UI 项目组"
+DEV_URL = "eggyui.mysxl.cn"
+DEV_URL2 = "openpidanui.myasxl.cn"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -8131,7 +8134,7 @@ class SettingsPanel:
     DANGER_TEXT = "#FF8A8A"
     # 上面这些由 apply_theme() 按主题改写；面板逻辑尺寸放这里，预热位图时也用同一份
     W_LOG = 384
-    H_LOG = 778
+    H_LOG = 786
 
     def __init__(self, app):
         self.app = app
@@ -8268,7 +8271,12 @@ class SettingsPanel:
         with self.app.sampler.lock:
             up = self.app.sampler.data.get("uptime")
         if up:
-            c.create_text(w // 2, S(762), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
+            c.create_text(w // 2, S(738), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
+        # v3.8.2：开发者信息
+        c.create_text(w // 2, S(756), text=f"{DEV_NAME} · {DEV_URL}", anchor="center",
+                      font=self.f_small, fill=MUTED)
+        c.create_text(w // 2, S(770), text=DEV_URL2, anchor="center",
+                      font=self.f_small, fill=MUTED)
 
     def _col_grid(self, y0):
         """六列开关：实心圆点=显示，空心=隐藏；只剩一列时不让再关"""
@@ -9956,6 +9964,9 @@ class IslandApp:
         m.add_separator()
         m.add_command(label="打开任务管理器", command=self._open_taskmgr)
         m.add_command(label="收起为图标", command=self._collapse)
+        m.add_separator()
+        m.add_command(label=f"开发者：{DEV_NAME}", state="disabled")
+        m.add_command(label=f"{DEV_URL}  /  {DEV_URL2}", state="disabled")
         m.add_command(label="退出", command=self._quit)
         try:
             m.tk_popup(x_root, y_root)

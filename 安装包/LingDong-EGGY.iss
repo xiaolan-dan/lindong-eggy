@@ -2,9 +2,11 @@
 ; 用 Inno Setup 6 编译：ISCC.exe LingDong-EGGY.iss
 
 #define AppName "灵动岛"
-#define AppVer "3.8.1"
+#define AppVer "3.8.2"
 #define AppExe "灵动岛.exe"
-#define Publisher "xiaolan-dan"
+#define Publisher "Pidan UI 项目组"
+#define DevURL "https://eggyui.mysxl.cn"
+#define OpenURL "https://openpidanui.myasxl.cn"
 #define RepoURL "https://github.com/xiaolan-dan/lindong-eggy"
 
 [Setup]
@@ -13,10 +15,10 @@ AppName={#AppName}
 AppVersion={#AppVer}
 AppVerName={#AppName} {#AppVer}
 AppPublisher={#Publisher}
-AppPublisherURL={#RepoURL}
-AppSupportURL={#RepoURL}/issues
+AppPublisherURL={#DevURL}
+AppSupportURL={#OpenURL}
 AppUpdatesURL={#RepoURL}/releases
-VersionInfoVersion=3.8.1.0
+VersionInfoVersion=3.8.2.0
 VersionInfoCompany={#Publisher}
 VersionInfoDescription={#AppName} 安装程序
 VersionInfoProductName={#AppName}
