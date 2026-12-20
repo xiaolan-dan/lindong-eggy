@@ -52,7 +52,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.8.0"
+APP_VERSION = "3.8.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -322,18 +322,18 @@ MAX_VISIBLE_ITEMS = 6
 def _apply_cap(cols, ctrls, cap_on):
     """把已选硬件列和操控列按上限收敛到 6 项。
 
-    超过时保留操控项（最多 4 项，这是 v3.7.1 的主打功能），剩下的名额从
-    硬件列开头依次保留，保证至少还有一项硬件监控。返回 (cols, ctrls)。
+    默认优先保留硬件监控列（CPU / 内存 / GPU / 磁盘 / 电池 / 网络，最多 6 项），
+    剩下的名额再给操控列（音量 / 亮度 / 蓝牙 / Wi-Fi）。返回 (cols, ctrls)。
     """
     cols = [k for k in COLUMN_KEYS if k in set(cols or [])] or list(COLUMN_KEYS)
-    ctrls = [k for k in CTRL_KEYS if k in set(ctrls or [])] or list(CTRL_KEYS)
+    ctrls = [k for k in CTRL_KEYS if k in set(ctrls or [])]
     if not cap_on:
         return cols, ctrls
     if len(cols) + len(ctrls) <= MAX_VISIBLE_ITEMS:
         return cols, ctrls
-    keep_ctrls = ctrls[:max(0, MAX_VISIBLE_ITEMS - 1)]
-    room = MAX_VISIBLE_ITEMS - len(keep_ctrls)
-    keep_cols = cols[:max(1, room)]
+    keep_cols = cols[:MAX_VISIBLE_ITEMS]
+    room = MAX_VISIBLE_ITEMS - len(keep_cols)
+    keep_ctrls = ctrls[:max(0, room)]
     return keep_cols, keep_ctrls
 
 

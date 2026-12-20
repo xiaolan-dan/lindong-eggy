@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>报表 10 · 操控项条内 + 上限 6 项（v3.7.1 → v3.8.1）</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;background:#0b0f17;color:#e8edf6;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif;line-height:1.7}
+  .wrap{max-width:960px;margin:0 auto;padding:42px 24px 64px}
+  h1{font-size:30px;margin:0 0 6px;letter-spacing:.5px}
+  .sub{color:#8ea0b8;margin-bottom:28px}
+  h2{font-size:20px;margin:36px 0 12px;padding-left:12px;border-left:4px solid #4e9bff}
+  .card{background:#141a24;border:1px solid #2a3445;border-radius:14px;padding:18px 20px;margin:14px 0}
+  .ok{color:#4fd1a1}.warn{color:#ffcc66}
+  code{background:#1e2735;border-radius:5px;padding:2px 6px;color:#b9d7ff}
+  img{max-width:100%;display:block;border-radius:10px;border:1px solid #2a3445;margin:10px 0;background:#0b0f17}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cap{color:#8ea0b8;font-size:13px;margin:-4px 0 10px}
+  table{width:100%;border-collapse:collapse;margin:10px 0}
+  th,td{border-bottom:1px solid #263042;padding:8px 10px;text-align:left;font-size:14px;vertical-align:top}
+  th{color:#9fb3cc;font-weight:600}
+  .tag{display:inline-block;background:#1c2b45;color:#8cc2ff;border-radius:999px;padding:1px 10px;font-size:12px;margin-right:6px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>报表 10 · 操控项条内 + 上限 6 项</h1>
+<div class="sub">LingDong-EGGY v3.8.1 · 2026-12-20</div>
+
+<div class="card">
+  <b>本次更新</b>：在 v3.7.1「操控项像硬件监控一样内嵌条内」基础上，新增<b>总项数上限 6</b>开关（硬件监控 + 音量/亮度/蓝牙/Wi-Fi 合计最多 6 项，可关闭）。默认开启，满 6 项后设置面板未选项变灰、无法再勾第 7 项；默认显示硬件监控六项（CPU / 内存 / GPU / 磁盘 / 电池 / 网络）；旧配置超过 6 项时同样优先保留硬件列，剩余名额再给操控项。
+</div>
+
+<h2>1. 条内 6 项（默认开启上限）</h2>
+<div class="grid">
+  <div>
+    <img src="assets/v381_island_cap6.png" alt="上限6开启 条内6项">
+    <div class="cap">测试实例：CPU / 内存 / GPU / 磁盘 / 电池 / 网络 = 6 项（默认纯硬件监控）</div>
+  </div>
+  <div>
+    <img src="assets/v381_desktop_cap6.png" alt="上限6开启 桌面实拍">
+    <div class="cap">桌面实拍（隔离配置，FakeCtl 模拟读数）</div>
+  </div>
+</div>
+<img src="assets/v381_real_bar.png" alt="安装版 v3.8.1 实机条带">
+<div class="cap">安装版 v3.8.1 实机启动后实拍：CPU 6% / 内存 75% / 音量 30% / 亮度 50% / 蓝牙 关 / Wi-Fi 开，共 6 项（宽 1110 逻辑像素，不再占满屏宽 1865）。</div>
+
+<h2>2. 关闭上限：可恢复显示 10 项</h2>
+<img src="assets/v381_island_nocap10.png" alt="关闭上限 10项">
+<div class="cap">关闭「上限 6 项」并全选：6 硬件 + 4 操控 = 10 项，宽度恢复 1865 物理像素。</div>
+
+<h2>3. 设置面板开关</h2>
+<div class="grid">
+  <div>
+    <img src="assets/v381_settings_cap6.png" alt="设置面板 上限6开启">
+    <div class="cap">上限开启：新增「上限 6 项（硬件+操控）」开关，右上角「已选 6/6」</div>
+  </div>
+  <div>
+    <img src="assets/v381_settings_nocap.png" alt="设置面板 上限关闭">
+    <div class="cap">上限关闭：恢复不限数量，可继续勾选</div>
+  </div>
+</div>
+
+<h2>4. 规则与验证</h2>
+<table>
+  <tr><th>场景</th><th>行为</th></tr>
+  <tr><td>上限开启且已选 6 项</td><td>再点未勾的显示项 / 操控项：<code>toggle_column</code> / <code>toggle_ctrl</code> 直接忽略，未选项置灰；右上角显示「已选 6/6」</td></tr>
+  <tr><td>取消一项后再勾</td><td>名额腾出，可正常加回或换成另一项</td></tr>
+  <tr><td>开启上限时原配置超 6 项</td><td>优先保留硬件监控列（最多 6 项），有剩余名额再按顺序给操控项；结果写回配置</td></tr>
+  <tr><td>关闭上限</td><td>数量不限，10 项可全部显示；仍保留至少 1 硬件 + 1 操控的底线</td></tr>
+  <tr><td>持久化</td><td>配置键 <code>"cap6": true/false</code>，连同收敛后的 <code>columns</code> / <code>controls</code> 写入 <code>%LOCALAPPDATA%\LINDONG-EGGY\config.json</code></td></tr>
+  <tr><td>入口</td><td>设置面板「上限 6 项（硬件+操控）」开关；右键菜单同款复选框</td></tr>
+</table>
+
+<div class="card">
+  <span class="tag">自动化</span> <code>v381_verify.py</code>：<span class="ok">PASS=32 FAIL=0</span>（默认硬件六项、满额阻挡、取消释放、关闭上限 10 项、重开收敛、设置面板点击、重启持久化等）。<br>
+  <span class="tag">实机</span> 安装包静默安装 exit 0；安装文件与绿色版 SHA256 一致（32D4CEDB4A6E…）；进程 Responding=True；实拍默认硬件监控六项。
+</div>
+</div></body></html>
