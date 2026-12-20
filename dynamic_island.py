@@ -52,7 +52,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.7.1"
+APP_VERSION = "3.8.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 
 # 打包成 exe（PyInstaller）后：__file__ 指向解包临时目录，sys.executable 才是 exe 本体。
@@ -313,6 +313,28 @@ def _sanitize_ctrls(keys):
     s = set(keys)
     on = [k for k in CTRL_KEYS if k in s]
     return on or list(CTRL_KEYS)
+
+
+# v3.8.0：条内总项数上限（硬件监控 + 快捷操控合计最多 6 项，可在设置/右键里关掉）
+MAX_VISIBLE_ITEMS = 6
+
+
+def _apply_cap(cols, ctrls, cap_on):
+    """把已选硬件列和操控列按上限收敛到 6 项。
+
+    超过时保留操控项（最多 4 项，这是 v3.7.1 的主打功能），剩下的名额从
+    硬件列开头依次保留，保证至少还有一项硬件监控。返回 (cols, ctrls)。
+    """
+    cols = [k for k in COLUMN_KEYS if k in set(cols or [])] or list(COLUMN_KEYS)
+    ctrls = [k for k in CTRL_KEYS if k in set(ctrls or [])] or list(CTRL_KEYS)
+    if not cap_on:
+        return cols, ctrls
+    if len(cols) + len(ctrls) <= MAX_VISIBLE_ITEMS:
+        return cols, ctrls
+    keep_ctrls = ctrls[:max(0, MAX_VISIBLE_ITEMS - 1)]
+    room = MAX_VISIBLE_ITEMS - len(keep_ctrls)
+    keep_cols = cols[:max(1, room)]
+    return keep_cols, keep_ctrls
 
 
 STRIP_W = strip_width(ALL_COLUMNS)   # 满六列时的宽度：fit 系数拿它当基准，列少了字号不变
@@ -8109,7 +8131,7 @@ class SettingsPanel:
     DANGER_TEXT = "#FF8A8A"
     # 上面这些由 apply_theme() 按主题改写；面板逻辑尺寸放这里，预热位图时也用同一份
     W_LOG = 384
-    H_LOG = 744
+    H_LOG = 778
 
     def __init__(self, app):
         self.app = app
@@ -8222,25 +8244,31 @@ class SettingsPanel:
 
         self._switch_row(S(386), "开机自启动", self.app._autostart_enabled(), "auto")
         self._switch_row(S(422), "全屏/遮挡时隐藏", self.app._fs_hide, "fs")
+        # v3.8.0：硬件监控 + 快捷操控合计最多 6 项（可关闭）
+        self._switch_row(S(458), "上限 6 项（硬件+操控）", self.app._cap6, "cap6")
 
         # 显示项：六列各自开关，3×2 排开（实心点=显示，空心点=隐藏）
-        c.create_text(pad, S(456), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
-        self._col_grid(S(490))
+        c.create_text(pad, S(496), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
+        self._col_grid(S(530))
 
         # 操控显示：条内显示哪几项快捷操控（v3.7.1），一行 4 枚；点岛上的列直接改
-        c.create_text(pad, S(568), text="操控显示", anchor="w", font=self.f_row, fill=MUTED)
-        c.create_text(w - pad, S(568), text="点岛上的项直接改", anchor="e",
-                      font=self.f_small, fill=MUTED)
-        self._ctrl_grid(S(602))
+        c.create_text(pad, S(608), text="操控显示", anchor="w", font=self.f_row, fill=MUTED)
+        used = len(self.app._columns()) + len(self.app._ctrl_cols())
+        full = self.app._cap6 and used >= MAX_VISIBLE_ITEMS
+        hint = (f"已选 {used}/{MAX_VISIBLE_ITEMS}" if (self.app._cap6 and full)
+                else (f"上限 {MAX_VISIBLE_ITEMS} 项" if self.app._cap6 else "点岛上的项直接改"))
+        c.create_text(w - pad, S(608), text=hint, anchor="e",
+                      font=self.f_small, fill=(self.ACTIVE_BG if full else MUTED))
+        self._ctrl_grid(S(642))
 
         # 动作按钮
-        self._action(S(652), "收起为图标", "collapse")
-        self._action(S(694), "退出灵动岛", "quit", danger=True)
+        self._action(S(690), "收起为图标", "collapse")
+        self._action(S(730), "退出灵动岛", "quit", danger=True)
 
         with self.app.sampler.lock:
             up = self.app.sampler.data.get("uptime")
         if up:
-            c.create_text(w // 2, S(728), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
+            c.create_text(w // 2, S(762), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
 
     def _col_grid(self, y0):
         """六列开关：实心圆点=显示，空心=隐藏；只剩一列时不让再关"""
@@ -8253,11 +8281,14 @@ class SettingsPanel:
         cell_h = S(32)
         on = set(self.app._cols_on)
         last = len(on) <= 1
+        full = (self.app._cap6 and
+                len(self.app._columns()) + len(self.app._ctrl_cols()) >= MAX_VISIBLE_ITEMS)
         for i, (key, label, _cw) in enumerate(ALL_COLUMNS):
             row, col = divmod(i, ncol)
             y = y0 + row * (cell_h + gap)
             x0 = pad + col * (cell_w + gap)
             active = key in on
+            blocked = (not active) and full
             img = self._pill(cell_w, cell_h,
                              self.ACTIVE_BG if active else self.ITEM_BG,
                              "" if active else self.ITEM_STROKE)
@@ -8269,9 +8300,9 @@ class SettingsPanel:
                               fill=PILL_ON_TEXT, outline="")
             else:
                 c.create_oval(dot_x - dot_r, y - dot_r, dot_x + dot_r, y + dot_r,
-                              outline=PILL_OFF_TEXT, width=max(1, S(1)))
+                              outline=(MUTED if blocked else PILL_OFF_TEXT), width=max(1, S(1)))
             c.create_text(dot_x + S(9), y, text=label, anchor="w", font=self.f_row,
-                          fill=PILL_ON_TEXT if active else PILL_OFF_TEXT)
+                          fill=(PILL_ON_TEXT if active else (MUTED if blocked else PILL_OFF_TEXT)))
             if active and last:
                 continue
             self._hit(x0, y - cell_h // 2, x0 + cell_w, y + cell_h // 2, "col", key)
@@ -8287,10 +8318,13 @@ class SettingsPanel:
         cell_h = S(32)
         on = set(self.app._ctrls_on)
         last = len(on) <= 1
+        full = (self.app._cap6 and
+                len(self.app._columns()) + len(self.app._ctrl_cols()) >= MAX_VISIBLE_ITEMS)
         for i, (key, label) in enumerate(ALL_CONTROLS):
             x0 = pad + i * (cell_w + gap)
             y = y0
             active = key in on
+            blocked = (not active) and full
             img = self._pill(cell_w, cell_h,
                              self.ACTIVE_BG if active else self.ITEM_BG,
                              "" if active else self.ITEM_STROKE)
@@ -8302,9 +8336,9 @@ class SettingsPanel:
                               fill=PILL_ON_TEXT, outline="")
             else:
                 c.create_oval(dot_x - dot_r, y - dot_r, dot_x + dot_r, y + dot_r,
-                              outline=PILL_OFF_TEXT, width=max(1, S(1)))
+                              outline=(MUTED if blocked else PILL_OFF_TEXT), width=max(1, S(1)))
             c.create_text(dot_x + S(8), y, text=label, anchor="w", font=self.f_row,
-                          fill=PILL_ON_TEXT if active else PILL_OFF_TEXT)
+                          fill=(PILL_ON_TEXT if active else (MUTED if blocked else PILL_OFF_TEXT)))
             if active and last:
                 continue
             self._hit(x0, y - cell_h // 2, x0 + cell_w, y + cell_h // 2, "ctrl", key)
@@ -8415,6 +8449,8 @@ class SettingsPanel:
             self.toggle_autostart()
         elif kind == "fs":
             self.toggle_fullscreen()
+        elif kind == "cap6":
+            self.toggle_cap6()
         elif kind == "collapse":
             self.close()
             self.app._collapse()
@@ -8455,6 +8491,10 @@ class SettingsPanel:
 
     def toggle_fullscreen(self):
         self.app.set_fs_hide(not self.app._fs_hide)
+        self._build()
+
+    def toggle_cap6(self):
+        self.app.set_cap6(not self.app._cap6)
         self._build()
 
     def toggle_photo(self):
@@ -8530,8 +8570,11 @@ class IslandApp:
         # 材质和显示项必须在算宽度之前定下来：胶囊宽度取决于启用了哪几列
         cfg = _load_cfg()
         self.material = cfg.get("material") if cfg.get("material") in MATERIALS else "plain"
+        self._cap6 = bool(cfg.get("cap6", True))                # 总项数上限 6（可关）
         self._cols_on = _sanitize_cols(cfg.get("columns"))
         self._ctrls_on = _sanitize_ctrls(cfg.get("controls"))   # 快捷操控显示哪几项
+        self._cols_on, self._ctrls_on = _apply_cap(
+            self._cols_on, self._ctrls_on, self._cap6)
         self.w = self.S(self._strip_w())
         self.h = self.S(STRIP_H)
         self.h0 = self.h
@@ -9899,6 +9942,9 @@ class IslandApp:
         self._fs_var = tk.BooleanVar(value=self._fs_hide)
         m.add_checkbutton(label="全屏/遮挡时隐藏", variable=self._fs_var,
                           command=self._set_fs_hide)
+        self._cap_var = tk.BooleanVar(value=self._cap6)
+        m.add_checkbutton(label="上限 6 项（硬件+操控）", variable=self._cap_var,
+                          command=lambda: self.set_cap6(self._cap_var.get()))
 
         self._photo_var = tk.BooleanVar(value=self._photo_on)
         m.add_separator()
@@ -9973,11 +10019,13 @@ class IslandApp:
                 return                 # 至少留一列
             on.discard(key)
         else:
+            if self._cap6 and len(self._columns()) + len(self._ctrl_cols()) >= MAX_VISIBLE_ITEMS:
+                return                 # 已达 6 项上限：先取消一项，或把上限开关关掉
             on.add(key)
         self.set_columns([k for k in COLUMN_KEYS if k in on])
 
     def toggle_ctrl(self, key):
-        """条内操控显示项开关：至少留一项"""
+        """条内操控显示项开关：至少留一项；开启上限时与硬件项合计不超过 6 项"""
         if key not in CTRL_KEYS:
             return
         on = set(self._ctrls_on)
@@ -9986,27 +10034,63 @@ class IslandApp:
                 return
             on.discard(key)
         else:
+            if self._cap6 and len(self._columns()) + len(self._ctrl_cols()) >= MAX_VISIBLE_ITEMS:
+                return
             on.add(key)
         self.set_controls([k for k in CTRL_KEYS if k in on])
+
+    def set_cap6(self, on):
+        """开关「总项数上限 6」：开启时把超出的已选项收敛到 6 项并记住。"""
+        on = bool(on)
+        if on == self._cap6:
+            return
+        self._cap6 = on
+        upd = {"cap6": on}
+        if on:
+            cols, ctrls = _apply_cap(self._cols_on, self._ctrls_on, True)
+            if cols != self._cols_on:
+                self._cols_on = cols
+                upd["columns"] = cols
+            if ctrls != self._ctrls_on:
+                self._ctrls_on = ctrls
+                upd["controls"] = ctrls
+        _cfg_patch(upd)
+        self._rebuild_strip()
+        self._ensure_ctl_refresh()
 
     def set_controls(self, keys):
         """改条内显示的操控项：存配置；条宽跟着变，整条重建并拉起新项的读数"""
         keys = _sanitize_ctrls(keys)
-        if keys == self._ctrls_on:
+        cols = self._cols_on
+        if self._cap6:
+            cols, keys = _apply_cap(cols, keys, True)
+        if keys == self._ctrls_on and cols == self._cols_on:
             return
-        self._ctrls_on = keys
-        _cfg_patch({"controls": keys})
+        if cols != self._cols_on:
+            self._cols_on = cols
+            _cfg_patch({"columns": cols})
+        if keys != self._ctrls_on:
+            self._ctrls_on = keys
+            _cfg_patch({"controls": keys})
         self._rebuild_strip()
         self._ensure_ctl_refresh()
 
     def set_columns(self, keys):
         """改显示项：胶囊宽度会变，窗口尺寸、内容、底图全部按新宽度重建"""
         keys = _sanitize_cols(keys)
-        if keys == self._cols_on:
+        ctrls = self._ctrls_on
+        if self._cap6:
+            keys, ctrls = _apply_cap(keys, ctrls, True)
+        if keys == self._cols_on and ctrls == self._ctrls_on:
             return
-        self._cols_on = keys
-        _cfg_patch({"columns": keys})
+        if ctrls != self._ctrls_on:
+            self._ctrls_on = ctrls
+            _cfg_patch({"controls": ctrls})
+        if keys != self._cols_on:
+            self._cols_on = keys
+            _cfg_patch({"columns": keys})
         self._rebuild_strip()
+        self._ensure_ctl_refresh()
 
     def _rebuild_strip(self):
         """列清单变了（宽度跟着变）：窗口尺寸、内容、底图全部按新宽度重建"""
