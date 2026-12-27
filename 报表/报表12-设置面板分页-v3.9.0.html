@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>报表 12 · 设置面板分页式设计（v3.9.0）</title>
+<style>
+body{margin:0;background:#0b0f17;color:#e8edf6;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif;line-height:1.7}
+.wrap{max-width:960px;margin:0 auto;padding:40px 24px 60px}
+h1{font-size:28px;margin:0 0 6px}.sub{color:#8ea0b8;margin-bottom:24px}
+h2{font-size:19px;margin:28px 0 10px}
+.card{background:#141a24;border:1px solid #2a3445;border-radius:14px;padding:18px 20px;margin:14px 0}
+code{background:#1e2735;border-radius:5px;padding:2px 6px;color:#b9d7ff}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.shot{flex:1 1 280px;max-width:290px;text-align:center}
+.shot img{width:100%;border-radius:10px;border:1px solid #2a3445}
+.shot b{display:block;margin-top:6px;color:#5aa9ff}
+.cap{color:#8ea0b8;font-size:13px;margin-top:6px}
+.ok{color:#4fd1a1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #2a3445;padding:8px 10px;text-align:left;vertical-align:top}
+th{color:#8ea0b8;font-weight:600}
+</style></head><body><div class="wrap">
+<h1>报表 12 · 设置面板分页式设计</h1>
+<div class="sub">LingDong-EGGY v3.9.0 · 2026-12-27</div>
+<div class="card"><b>改动</b>：设置面板从一页长列表改成 <b>外观 / 显示 / 通用</b> 三个分页标签，点标签直接切换；面板高度从约 1486px 缩到约 755px，一页只放一类设置。原有全部设置项、主题风格、上限 6 项、操控项非必选与 Pidan UI 项目组开发者信息均保留。</div>
+
+<h2>三分页内容</h2>
+<div class="card">
+<table>
+<tr><th>分页</th><th>包含设置</th></tr>
+<tr><td><b>外观</b></td><td>主题（深色 / 粉白 / 冷白 / 薄荷）、材质（默认 / 亚克力 / 液体玻璃 / 毛玻璃 / 木头）、图片轮换、轮换间隔（10 / 25 / 60 秒）。照片轮换模式下主题 / 材质仍整排变灰锁定深色并给出提示。</td></tr>
+<tr><td><b>显示</b></td><td>上限 6 项（硬件+操控）开关、显示项（CPU / 内存 / GPU / 磁盘 / 电池 / 网络，3×2 两行）、操控显示（音量 / 亮度 / 蓝牙 / Wi‑Fi，可全部取消），右上提示「已选 N/6」或「上限 6 项」，底部提示「点岛上的操控列可直接改音量 / 亮度 / 蓝牙 / Wi‑Fi」。</td></tr>
+<tr><td><b>通用</b></td><td>刷新频率（1 / 2 / 5 秒）、开机自启动、全屏/遮挡时隐藏、收起为图标、退出灵动岛、已运行时间、开发者信息 Pidan UI 项目组 · eggyui.mysxl.cn / openpidanui.myasxl.cn。</td></tr>
+</table>
+</div>
+
+<h2>交互细节</h2>
+<div class="card">
+- 顶部三枚等宽胶囊标签，选中用主题主色底 + 白字，未选用深底描边；面板标题与右上角 × 保留。<br>
+- 在任意分页里点选项（开关、显示项、操控项、主题、材质、刷新频率等）只即时生效并刷新当前页，<b>不会跳回第一页</b>。<br>
+- 关闭后再次打开设置会记住上次停留的分页（<code>app._settings_page</code>）；切换主题重建面板后同样保持。<br>
+- 三页内容均做了高度收缩与命中区重排，<b>全部内容在面板内，不越界、不重叠</b>。<br>
+- 浏览器 / 系统快捷键、右键菜单行为未改；主题换肤、上限 6 项优先保留硬件六项、操控项非必选、照片轮换锁定深色等规则全部沿用 v3.8.3。<br>
+- <span class="ok">v390_verify.py PASS=29 FAIL=0</span>：版本号、面板 384×400 逻辑尺寸、三页名称与默认页、外观页控件、点击标签切页、显示页 cap6 / 显示项 / 操控项可点且操作后留在本页、通用页刷新频率 / 自启动 / 全屏隐藏 / 按钮 / 开发者信息、三页内容不越界、关开面板与切主题重建后的分页记忆均已验证。
+</div>
+
+<h2>界面参考</h2>
+<div class="row">
+<div class="shot"><img src="assets/v390_settings_look.png" alt="外观分页"><b>外观</b>主题 · 材质 · 图片轮换 · 轮换间隔</div>
+<div class="shot"><img src="assets/v390_settings_display.png" alt="显示分页"><b>显示</b>上限 6 项 · 显示项 · 操控显示</div>
+<div class="shot"><img src="assets/v390_settings_general.png" alt="通用分页"><b>通用</b>刷新频率 · 系统开关 · 动作按钮 · 开发者信息</div>
+</div>
+<div class="cap" style="text-align:center">v3.9.0 设置面板三个分页：同一面板 384×400 逻辑尺寸（实际约 755px 高），默认打开「外观」页。</div>
+
+<h2>交付与发布</h2>
+<div class="card">
+- 安装包：<code>LingDong-EGGY-v3.9.0-Setup.exe</code>（约 16.8 MB），默认安装到 <code>D:\Apps\LingDong-EGGY</code>，Publisher「Pidan UI 项目组」<br>
+- 绿色版：<code>LingDong-EGGY-v3.9.0.exe</code>（约 14.9 MB）<br>
+- 已静默安装并启动本机 v3.9.0<br>
+- GitHub 提交：<code>ddd6696</code>（main）<br>
+- Release：<a style="color:#7ab8ff" href="https://github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.9.0">https://github.com/xiaolan-dan/lindong-eggy/releases/tag/v3.9.0</a>
+</div>
+<div class="card"><b>开发者信息</b>：Pidan UI 项目组<br>项目主页：<code>eggyui.mysxl.cn</code><br>开源项目页：<code>openpidanui.myasxl.cn</code></div>
+</div></body></html>
