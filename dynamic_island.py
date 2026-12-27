@@ -52,7 +52,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 APP_NAME = "灵动岛 · 硬件状态"
-APP_VERSION = "3.8.3"
+APP_VERSION = "3.9.0"
 DEV_NAME = "Pidan UI 项目组"
 DEV_URL = "eggyui.mysxl.cn"
 DEV_URL2 = "openpidanui.myasxl.cn"
@@ -8133,7 +8133,8 @@ class SettingsPanel:
     DANGER_TEXT = "#FF8A8A"
     # 上面这些由 apply_theme() 按主题改写；面板逻辑尺寸放这里，预热位图时也用同一份
     W_LOG = 384
-    H_LOG = 786
+    H_LOG = 400
+    PAGES = (("look", "外观"), ("display", "显示"), ("general", "通用"))
 
     def __init__(self, app):
         self.app = app
@@ -8168,6 +8169,10 @@ class SettingsPanel:
         self._imgs = []
         self._hits = []
         self._cursor = ""
+        self.page = getattr(app, "_settings_page", "look")
+        if self.page not in (p[0] for p in self.PAGES):
+            self.page = "look"
+        app._settings_page = self.page
         self._build()
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<Motion>", self._on_motion)
@@ -8207,74 +8212,118 @@ class SettingsPanel:
             make_round_image(self.app.root, w, h, S(16), self.CARD_BG,
                              self.CARD_STROKE, KEY_COLOR, stroke_w=EDGE_W)))
 
-        c.create_text(pad, S(24), text="设置", anchor="w", font=self.f_title, fill=TEXT)
+        c.create_text(pad, S(22), text="设置", anchor="w", font=self.f_title, fill=TEXT)
 
         cxx = w - pad - S(11)
-        c.create_image(cxx, S(24), image=self._keep(
+        c.create_image(cxx, S(22), image=self._keep(
             make_round_image(self.app.root, S(22), S(22), S(11), self.ITEM_BG, "", self.CARD_BG)))
-        c.create_text(cxx, S(23), text="×", font=self.f_title, fill=MUTED)
-        self._hit(cxx - S(13), S(11), cxx + S(13), S(37), "close")
+        c.create_text(cxx, S(21), text="×", font=self.f_title, fill=MUTED)
+        self._hit(cxx - S(13), S(9), cxx + S(13), S(35), "close")
 
-        # 主题：四枚糖果胶囊（轮换模式下锁死在深色）
-        c.create_text(pad, S(58), text="主题", anchor="w", font=self.f_row, fill=MUTED)
-        self._seg_row(S(94), [(k, THEMES[k]["label"]) for k in THEME_ORDER],
+        # v3.9.0：分页标签（外观 / 显示 / 通用）
+        self._tab_bar(S(54))
+        c.create_line(pad, S(80), w - pad, S(80), fill=DIVIDER)
+
+        if self.page == "look":
+            self._page_look()
+        elif self.page == "display":
+            self._page_display()
+        else:
+            self._page_general()
+
+    def _tab_bar(self, y):
+        """顶部分页标签：三枚等宽胶囊，选中用主题主色底白字。"""
+        c = self.canvas
+        S = self.app.S
+        pad = S(18)
+        gap = S(6)
+        n = len(self.PAGES)
+        tab_w = (self.w - pad * 2 - gap * (n - 1)) // n
+        tab_h = S(28)
+        for i, (key, label) in enumerate(self.PAGES):
+            x0 = pad + i * (tab_w + gap)
+            cx = x0 + tab_w // 2
+            active = (key == self.page)
+            img = self._pill(tab_w, tab_h,
+                             self.ACTIVE_BG if active else self.ITEM_BG,
+                             "" if active else self.ITEM_STROKE)
+            c.create_image(cx, y, image=img)
+            c.create_text(cx, y, text=label, font=self.f_row,
+                          fill=(PILL_ON_TEXT if active else PILL_OFF_TEXT))
+            self._hit(x0, y - tab_h // 2, x0 + tab_w, y + tab_h // 2, "page", key)
+
+    def _page_look(self):
+        """外观页：主题 / 材质 / 图片轮换 / 轮换间隔"""
+        c = self.canvas
+        S = self.app.S
+        pad = S(18)
+        w = self.w
+        c.create_text(pad, S(104), text="主题", anchor="w", font=self.f_row, fill=MUTED)
+        self._seg_row(S(138), [(k, THEMES[k]["label"]) for k in THEME_ORDER],
                       self.app.theme, "theme", disabled=self.app._photo_on)
         if self.app._photo_on:
-            c.create_text(w - pad, S(58), text="轮换模式固定深色", anchor="e",
+            c.create_text(w - pad, S(104), text="轮换模式固定深色", anchor="e",
                           font=self.f_small, fill=MUTED)
 
-        # 材质：胶囊表面。照片轮换时底图是照片，材质不生效
-        c.create_text(pad, S(132), text="材质", anchor="w", font=self.f_row, fill=MUTED)
-        self._seg_row(S(168), [(k, MATERIALS[k]["label"]) for k in MATERIAL_ORDER],
+        c.create_text(pad, S(178), text="材质", anchor="w", font=self.f_row, fill=MUTED)
+        self._seg_row(S(212), [(k, MATERIALS[k]["label"]) for k in MATERIAL_ORDER],
                       self.app.material, "material", disabled=self.app._photo_on)
         if self.app._photo_on:
-            c.create_text(w - pad, S(132), text="照片模式下不生效", anchor="e",
+            c.create_text(w - pad, S(178), text="照片模式下不生效", anchor="e",
                           font=self.f_small, fill=MUTED)
 
-        # 刷新频率
-        c.create_text(pad, S(206), text="刷新频率", anchor="w", font=self.f_row, fill=MUTED)
-        cur = int(round(self.app.refresh_interval))
-        self._seg_row(S(242), [(1, "1 秒"), (2, "2 秒"), (5, "5 秒")], cur, "rate")
-
-        # 开关行
-        self._switch_row(S(280), "图片轮换", self.app._photo_on, "photo")
-
-        # 轮换间隔：三档，选了立刻生效（默认 25 秒）
-        c.create_text(pad, S(312), text="轮换间隔", anchor="w", font=self.f_row, fill=MUTED)
-        self._seg_row(S(348), [(10, "10 秒"), (25, "25 秒"), (60, "60 秒")],
+        self._switch_row(S(254), "图片轮换", self.app._photo_on, "photo")
+        c.create_text(pad, S(288), text="轮换间隔", anchor="w", font=self.f_row, fill=MUTED)
+        self._seg_row(S(322), [(10, "10 秒"), (25, "25 秒"), (60, "60 秒")],
                       int(self.app._photo_interval), "photo_gap")
 
-        self._switch_row(S(386), "开机自启动", self.app._autostart_enabled(), "auto")
-        self._switch_row(S(422), "全屏/遮挡时隐藏", self.app._fs_hide, "fs")
-        # v3.8.0：硬件监控 + 快捷操控合计最多 6 项（可关闭）
-        self._switch_row(S(458), "上限 6 项（硬件+操控）", self.app._cap6, "cap6")
+    def _page_display(self):
+        """显示页：上限开关 / 显示项 / 操控显示"""
+        c = self.canvas
+        S = self.app.S
+        pad = S(18)
+        w = self.w
+        self._switch_row(S(104), "上限 6 项（硬件+操控）", self.app._cap6, "cap6")
 
-        # 显示项：六列各自开关，3×2 排开（实心点=显示，空心点=隐藏）
-        c.create_text(pad, S(496), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
-        self._col_grid(S(530))
+        c.create_text(pad, S(142), text="显示项", anchor="w", font=self.f_row, fill=MUTED)
+        self._col_grid(S(176))
 
-        # 操控显示：条内显示哪几项快捷操控（v3.7.1），一行 4 枚；点岛上的列直接改
-        c.create_text(pad, S(608), text="操控显示", anchor="w", font=self.f_row, fill=MUTED)
+        c.create_text(pad, S(260), text="操控显示", anchor="w", font=self.f_row, fill=MUTED)
         used = len(self.app._columns()) + len(self.app._ctrl_cols())
         full = self.app._cap6 and used >= MAX_VISIBLE_ITEMS
         hint = (f"已选 {used}/{MAX_VISIBLE_ITEMS}" if (self.app._cap6 and full)
                 else (f"上限 {MAX_VISIBLE_ITEMS} 项" if self.app._cap6 else "点岛上的项直接改"))
-        c.create_text(w - pad, S(608), text=hint, anchor="e",
+        c.create_text(w - pad, S(260), text=hint, anchor="e",
                       font=self.f_small, fill=(self.ACTIVE_BG if full else MUTED))
-        self._ctrl_grid(S(642))
+        self._ctrl_grid(S(294))
 
-        # 动作按钮
-        self._action(S(690), "收起为图标", "collapse")
-        self._action(S(730), "退出灵动岛", "quit", danger=True)
+        c.create_text(w // 2, S(336),
+                      text="点岛上的操控列可直接改音量 / 亮度 / 蓝牙 / Wi-Fi",
+                      anchor="center", font=self.f_small, fill=MUTED)
+
+    def _page_general(self):
+        """通用页：刷新频率 / 系统开关 / 动作按钮 / 运行时间 / 开发者信息"""
+        c = self.canvas
+        S = self.app.S
+        pad = S(18)
+        w = self.w
+        c.create_text(pad, S(102), text="刷新频率", anchor="w", font=self.f_row, fill=MUTED)
+        cur = int(round(self.app.refresh_interval))
+        self._seg_row(S(136), [(1, "1 秒"), (2, "2 秒"), (5, "5 秒")], cur, "rate")
+
+        self._switch_row(S(182), "开机自启动", self.app._autostart_enabled(), "auto")
+        self._switch_row(S(220), "全屏/遮挡时隐藏", self.app._fs_hide, "fs")
+
+        self._action(S(272), "收起为图标", "collapse")
+        self._action(S(314), "退出灵动岛", "quit", danger=True)
 
         with self.app.sampler.lock:
             up = self.app.sampler.data.get("uptime")
         if up:
-            c.create_text(w // 2, S(738), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
-        # v3.8.2：开发者信息
-        c.create_text(w // 2, S(756), text=f"{DEV_NAME} · {DEV_URL}", anchor="center",
+            c.create_text(w // 2, S(350), text=fmt_uptime(up), font=self.f_small, fill=MUTED)
+        c.create_text(w // 2, S(372), text=f"{DEV_NAME} · {DEV_URL}", anchor="center",
                       font=self.f_small, fill=MUTED)
-        c.create_text(w // 2, S(770), text=DEV_URL2, anchor="center",
+        c.create_text(w // 2, S(388), text=DEV_URL2, anchor="center",
                       font=self.f_small, fill=MUTED)
 
     def _col_grid(self, y0):
@@ -8431,6 +8480,11 @@ class SettingsPanel:
             pass
         if kind == "close":
             self.close()
+        elif kind == "page":
+            self.page = payload
+            self.app._settings_page = payload
+            self._build()
+            return
         elif kind == "theme":
             self.set_theme(payload)
             return
